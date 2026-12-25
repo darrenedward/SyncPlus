@@ -19,11 +19,11 @@ jobs:
 
       # rust-toolchain.toml pins the workspace toolchain; install it explicitly
       # so CI formats and lints with exactly the same rustfmt/clippy as local.
+      # Parse the TOML with tomllib instead of sed so the quoting cannot drift.
       - name: Install pinned toolchain
-        run: >-
-          rustup toolchain install
-          "$(sed -n 's/^channel[[:space:]]*=[[:space:]]*"\([^"]*)"/\1/p' rust-toolchain.toml)"
-          --profile minimal --component rustfmt --component clippy
+        run: |-
+          TOOLCHAIN=$(python3 -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])")
+          rustup toolchain install "$TOOLCHAIN" --profile minimal --component rustfmt --component clippy
 
       - name: Cache cargo registry
         uses: actions/cache@v5
