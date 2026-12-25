@@ -118,7 +118,7 @@ pub fn status_requires_recovery_review(status: RunReportStatus) -> bool {
 }
 
 pub fn sidebar_items(current: ChromeSurface) -> Vec<SidebarItem> {
-    const DESTINATIONS: [(ChromeSurface, &'static str); 5] = [
+    const DESTINATIONS: [(ChromeSurface, &str); 5] = [
         (ChromeSurface::Overview, "Overview"),
         (ChromeSurface::Profiles, "Profiles"),
         (ChromeSurface::SyncWorkspace, "Sync workspace"),

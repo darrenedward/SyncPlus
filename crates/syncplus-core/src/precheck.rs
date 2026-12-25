@@ -1582,10 +1582,10 @@ impl RunPrecheck {
             }
         }
 
-        if options.safe_delete() {
-            if let Some(warning) = path_risk_warning(source) {
-                result.warnings.push(warning);
-            }
+        if options.safe_delete()
+            && let Some(warning) = path_risk_warning(source)
+        {
+            result.warnings.push(warning);
         }
 
         Ok(result)
@@ -1853,7 +1853,7 @@ fn path_risk_warning(source: &Path) -> Option<PathRiskWarning> {
     ];
     sensitive
         .iter()
-        .map(|path| PeerScope::new(path))
+        .map(PeerScope::new)
         .any(|scope| normalized.path() == scope.path())
         .then(|| PathRiskWarning::high(normalized.path()))
 }
@@ -2193,15 +2193,15 @@ impl DestinationNamingPolicy {
 
         for relative in destination_entries {
             let key = policy.key(&relative);
-            if let Some((source_relative, expected_destination)) = source_keys.get(&key) {
-                if relative != *source_relative {
-                    conflicts.push(NamingConflict::new(
-                        source_relative,
-                        expected_destination,
-                        Some(destination.join(relative)),
-                        NamingRule::CaseInsensitiveCollision,
-                    ));
-                }
+            if let Some((source_relative, expected_destination)) = source_keys.get(&key)
+                && relative != *source_relative
+            {
+                conflicts.push(NamingConflict::new(
+                    source_relative,
+                    expected_destination,
+                    Some(destination.join(relative)),
+                    NamingRule::CaseInsensitiveCollision,
+                ));
             }
         }
 
@@ -2525,7 +2525,7 @@ fn filesystem_type(path: &Path) -> Option<i64> {
         return None;
     }
     // SAFETY: statfs initialized the structure after returning success.
-    Some(unsafe { statistics.assume_init() }.f_type as i64)
+    Some(unsafe { statistics.assume_init() }.f_type)
 }
 
 #[cfg(unix)]
@@ -2603,7 +2603,7 @@ fn device_id(path: &Path) -> Option<u64> {
             return None;
         }
         // SAFETY: stat initialized the structure after returning success.
-        Some(unsafe { statistics.assume_init() }.st_dev as u64)
+        Some(unsafe { statistics.assume_init() }.st_dev)
     }
     #[cfg(not(unix))]
     {
@@ -2638,7 +2638,7 @@ fn available_space(path: &Path) -> Result<u64, PrecheckError> {
         }
         // SAFETY: statvfs initialized the structure after returning success.
         let statistics = unsafe { statistics.assume_init() };
-        return Ok((statistics.f_bavail as u64).saturating_mul(statistics.f_frsize as u64));
+        Ok(statistics.f_bavail.saturating_mul(statistics.f_frsize))
     }
     #[cfg(not(unix))]
     {

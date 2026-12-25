@@ -311,15 +311,15 @@ impl CompletionReconciliation {
             let current_destination = current
                 .destination_inventory()
                 .item(expected.relative_path());
-            if let Some(source) = current_source {
-                if !source_matches_snapshot(profile, expected, source) {
-                    push_unique(
-                        &mut findings,
-                        expected.relative_path().to_path_buf(),
-                        ReconciliationReason::Changed,
-                    );
-                    continue;
-                }
+            if let Some(source) = current_source
+                && !source_matches_snapshot(profile, expected, source)
+            {
+                push_unique(
+                    &mut findings,
+                    expected.relative_path().to_path_buf(),
+                    ReconciliationReason::Changed,
+                );
+                continue;
             }
 
             let path_journal: Vec<_> = journal

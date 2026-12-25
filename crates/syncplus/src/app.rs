@@ -3738,10 +3738,10 @@ impl SyncPlusApp {
                 opened = Some(item.surface);
             }
         }
-        if let Some(notice) = chrome::recovery_review_notice(pending) {
-            if recovery_review_notice_button(ui, notice).clicked() {
-                open_recovery = true;
-            }
+        if let Some(notice) = chrome::recovery_review_notice(pending)
+            && recovery_review_notice_button(ui, notice).clicked()
+        {
+            open_recovery = true;
         }
         if let Some(surface) = opened {
             match surface {
@@ -8054,11 +8054,9 @@ impl SyncPlusApp {
                             let should_auto_analyze = self.review.is_none()
                                 && self.active_analysis.is_none()
                                 && self.folder_gate.dry_run_enabled();
-                            if should_auto_analyze {
-                                if let Err(error) = self.start_analysis(ui.ctx()) {
-                                    self.status =
-                                        format_form_validation_diagnostic(&self.form, &error);
-                                }
+                            if should_auto_analyze && let Err(error) = self.start_analysis(ui.ctx())
+                            {
+                                self.status = format_form_validation_diagnostic(&self.form, &error);
                             }
                             let (request_analyze, request_start) =
                                 self.draw_review_action_header(ui);

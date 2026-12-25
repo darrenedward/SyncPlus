@@ -222,7 +222,7 @@ fn sqlite_recovery_gate_round_trips_all_evidence_and_nonsecret_configuration() {
     let fingerprint = SshHostFingerprint::sha256([0x2a; 32]);
     let run_id = RunId::new(85);
 
-    let mut store = RunEvidenceStore::open(&fixture.database()).expect("open application database");
+    let mut store = RunEvidenceStore::open(fixture.database()).expect("open application database");
     store
         .save_settings(&ApplicationSettings::new(
             ApplicationMode::Advanced,
@@ -403,7 +403,7 @@ fn sqlite_recovery_gate_round_trips_all_evidence_and_nonsecret_configuration() {
         .expect("persist started boundary");
     drop(store);
     let mut store =
-        RunEvidenceStore::open(&fixture.database()).expect("reopen after durable action boundary");
+        RunEvidenceStore::open(fixture.database()).expect("reopen after durable action boundary");
     store
         .append_event(
             run_id,
@@ -475,8 +475,7 @@ fn sqlite_recovery_gate_round_trips_all_evidence_and_nonsecret_configuration() {
             assert_bytes_do_not_contain(&sidecar_path, SECRET_FILE_CONTENT);
         }
     }
-    let reopened =
-        RunEvidenceStore::open(&fixture.database()).expect("reopen application database");
+    let reopened = RunEvidenceStore::open(fixture.database()).expect("reopen application database");
     assert_eq!(
         reopened.load_settings().expect("reload settings"),
         ApplicationSettings::new(ApplicationMode::Advanced, ThemePreference::Dark)
@@ -527,7 +526,7 @@ fn sqlite_recovery_gate_quarantines_corruption_and_restores_a_reviewable_databas
     let run_id = RunId::new(8501);
     let snapshot = RunSnapshot::from_profile(run_id, &profile, AuthorizationSnapshot::default())
         .expect("create snapshot");
-    let mut store = RunEvidenceStore::open(&fixture.database()).expect("open database");
+    let mut store = RunEvidenceStore::open(fixture.database()).expect("open database");
     store
         .save_settings(&ApplicationSettings::new(
             ApplicationMode::Advanced,
@@ -610,7 +609,7 @@ fn sqlite_recovery_gate_quarantines_corruption_and_restores_a_reviewable_databas
         1
     );
 
-    let reopened = RunEvidenceStore::open(&fixture.database()).expect("open restored database");
+    let reopened = RunEvidenceStore::open(fixture.database()).expect("open restored database");
     assert_eq!(
         reopened.list_profiles().expect("restored profiles").len(),
         1
@@ -637,7 +636,7 @@ fn sqlite_recovery_gate_quarantines_corruption_and_restores_a_reviewable_databas
         use std::os::unix::fs::PermissionsExt;
 
         assert_eq!(
-            fs::metadata(&fixture.database())
+            fs::metadata(fixture.database())
                 .expect("database metadata")
                 .permissions()
                 .mode()
@@ -665,7 +664,7 @@ fn sqlite_recovery_gate_preserves_concurrent_records_and_filesystem_boundary_unc
     let workers = 4;
     {
         let store =
-            RunEvidenceStore::open(&fixture.database()).expect("initialize concurrent database");
+            RunEvidenceStore::open(fixture.database()).expect("initialize concurrent database");
         drop(store);
     }
     let barrier = Arc::new(Barrier::new(workers));
@@ -737,7 +736,7 @@ fn sqlite_recovery_gate_preserves_concurrent_records_and_filesystem_boundary_unc
         .map(|handle| handle.join().expect("concurrent worker should finish"))
         .collect::<Vec<_>>();
 
-    let store = RunEvidenceStore::open(&fixture.database()).expect("reopen concurrent database");
+    let store = RunEvidenceStore::open(fixture.database()).expect("reopen concurrent database");
     assert_eq!(
         store
             .list_profiles()
@@ -785,7 +784,7 @@ fn sqlite_recovery_gate_preserves_concurrent_records_and_filesystem_boundary_unc
     );
     let boundary_run = RunId::new(8510);
     let mut boundary_store =
-        RunEvidenceStore::open(&fixture.database()).expect("open boundary database");
+        RunEvidenceStore::open(fixture.database()).expect("open boundary database");
     boundary_store.fail_next_event_phase_for_test(COMPLETED_PHASE);
     let error = crate::RunWorkflow::new(RecoveryMethod::trash(fixture.recovery()))
         .execute(
@@ -831,7 +830,7 @@ fn sqlite_recovery_gate_preserves_concurrent_records_and_filesystem_boundary_unc
         &safe_fixture.destination(),
     );
     let safe_delete_run = RunId::new(8511);
-    let mut safe_delete_store = RunEvidenceStore::open(&safe_fixture.database())
+    let mut safe_delete_store = RunEvidenceStore::open(safe_fixture.database())
         .expect("open Safe Delete boundary database");
     safe_delete_store.fail_next_event_phase_for_test(REMOVAL_COMPLETED_PHASE);
     let safe_delete_report =

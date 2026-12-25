@@ -384,16 +384,16 @@ impl SafeDeleteExecutor {
                         );
                     }
                 }
-                if !same_filesystem {
-                    if let Err(error) = ensure_recovery_space(
+                if !same_filesystem
+                    && let Err(error) = ensure_recovery_space(
                         &recovery_root,
                         proof.source_after().content_proof().map_or_else(
                             || proof.source_after().metadata().size(),
                             |content| content.size(),
                         ),
-                    ) {
-                        return self.fail_unresolved(run_id, action.action_id(), store, error);
-                    }
+                    )
+                {
+                    return self.fail_unresolved(run_id, action.action_id(), store, error);
                 }
                 let snapshot = store.load_snapshot(run_id)?;
                 let peer = match action.source_side() {
@@ -544,13 +544,12 @@ impl SafeDeleteExecutor {
                 if matches!(
                     self.recovery_method,
                     RecoveryMethod::VerifiedRecoveryFolder { .. }
-                ) {
-                    if let Some(parent) = recovery_target.parent() {
-                        fs::create_dir_all(parent).map_err(io_error)?;
-                    }
+                ) && let Some(parent) = recovery_target.parent()
+                {
+                    fs::create_dir_all(parent).map_err(io_error)?;
                 }
                 let provenance_path =
-                    self.prepare_recovery_provenance(provenance, &source, &recovery_target)?;
+                    self.prepare_recovery_provenance(provenance, source, &recovery_target)?;
                 let result = if same_filesystem {
                     self.move_to_same_filesystem_recovery(
                         source_root,
@@ -574,10 +573,10 @@ impl SafeDeleteExecutor {
                         provenance,
                     )
                 };
-                if result.is_err() {
-                    if let Some(path) = provenance_path {
-                        let _ = fs::remove_file(path);
-                    }
+                if result.is_err()
+                    && let Some(path) = provenance_path
+                {
+                    let _ = fs::remove_file(path);
                 }
                 result
             }
@@ -710,10 +709,7 @@ impl SafeDeleteExecutor {
             let (recovery_parent, recovery_name) =
                 open_or_create_relative_parent(recovery_root, relative_path)?;
             let source_lock = ensure_source_entry_matches(&source_parent, &source_name, proof)?;
-            let mut source_guard = match create_source_guard(&source_parent, &source_name) {
-                Ok(guard) => guard,
-                Err(error) => return Err(error),
-            };
+            let mut source_guard = create_source_guard(&source_parent, &source_name)?;
             if let Err(error) = rename_at_noreplace(
                 source_parent.as_raw_fd(),
                 &source_name,
@@ -1142,14 +1138,14 @@ fn available_space(path: &Path) -> Result<u64, SafeDeleteError> {
             return Err(io_error(io::Error::last_os_error()));
         }
         let status = unsafe { status.assume_init() };
-        return (status.f_bavail as u128)
+        (status.f_bavail as u128)
             .checked_mul(status.f_frsize as u128)
             .and_then(|space| u64::try_from(space).ok())
             .ok_or_else(|| {
                 SafeDeleteError::RecoveryUnavailable(
                     "recovery volume free-space value overflowed".to_owned(),
                 )
-            });
+            })
     }
     #[cfg(not(unix))]
     {
@@ -1608,7 +1604,7 @@ fn open_directory(path: &Path) -> Result<std::os::fd::OwnedFd, SafeDeleteError> 
         return Err(io_error(error));
     }
     let status = unsafe { status.assume_init() };
-    if status.st_dev as u64 != expected.dev() || status.st_ino as u64 != expected.ino() {
+    if status.st_dev != expected.dev() || status.st_ino != expected.ino() {
         unsafe { libc::close(fd) };
         return Err(SafeDeleteError::RecoveryUnavailable(
             "a recovery root changed during safety validation".to_owned(),
@@ -1760,8 +1756,8 @@ fn ensure_source_entry_matches(
             ));
         }
     };
-    if status.st_dev as u64 != expected_identity.device()
-        || status.st_ino as u64 != expected_identity.inode()
+    if status.st_dev != expected_identity.device()
+        || status.st_ino != expected_identity.inode()
         || status.st_size < 0
         || status.st_size as u64 != proof.source_after().metadata().size()
         || status.st_mode & libc::S_IFMT != expected_file_type

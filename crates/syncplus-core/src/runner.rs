@@ -371,10 +371,10 @@ fn cleanup_process_group(
     let mut signal_error = send_group_signal(process_group_id, libc::SIGTERM).err();
     if process_group_exists(process_group_id) {
         thread::sleep(termination_grace);
-        if process_group_exists(process_group_id) {
-            if let Err(error) = send_group_signal(process_group_id, libc::SIGKILL) {
-                signal_error.get_or_insert(error);
-            }
+        if process_group_exists(process_group_id)
+            && let Err(error) = send_group_signal(process_group_id, libc::SIGKILL)
+        {
+            signal_error.get_or_insert(error);
         }
     }
     let group_error = wait_for_group_exit(process_group_id, termination_grace, poll_interval).err();
@@ -508,10 +508,10 @@ mod tests {
     #[cfg(unix)]
     fn wait_for_pid(path: &PathBuf) -> Option<i32> {
         for _ in 0..100 {
-            if let Ok(contents) = fs::read_to_string(path) {
-                if let Ok(pid) = contents.trim().parse::<i32>() {
-                    return Some(pid);
-                }
+            if let Ok(contents) = fs::read_to_string(path)
+                && let Ok(pid) = contents.trim().parse::<i32>()
+            {
+                return Some(pid);
             }
             thread::sleep(Duration::from_millis(5));
         }

@@ -254,7 +254,7 @@ fn resume_blocks_before_mutation_when_the_recorded_volume_is_replaced() {
         .expect("volume identity probe should succeed")
         .expect("source should have a volume identity");
     let mut store =
-        RunEvidenceStore::open(&root.join("evidence.db")).expect("evidence store should open");
+        RunEvidenceStore::open(root.join("evidence.db")).expect("evidence store should open");
     let snapshot = RunSnapshot::from_profile_with_volume_identities(
         RunId::new(1),
         &profile,
@@ -322,7 +322,7 @@ fn replacement_resume_requires_and_honors_explicit_authorization() {
         .expect("volume identity probe should succeed")
         .expect("destination should have a volume identity");
     let mut store =
-        RunEvidenceStore::open(&root.join("evidence.db")).expect("evidence store should open");
+        RunEvidenceStore::open(root.join("evidence.db")).expect("evidence store should open");
     let snapshot = RunSnapshot::from_profile_with_volume_identities(
         RunId::new(1),
         &profile,
@@ -382,7 +382,7 @@ fn resume_reports_a_missing_recorded_volume_before_running_other_probes() {
         .expect("volume identity probe should succeed")
         .expect("source should have a volume identity");
     let mut store =
-        RunEvidenceStore::open(&root.join("evidence.db")).expect("evidence store should open");
+        RunEvidenceStore::open(root.join("evidence.db")).expect("evidence store should open");
     let snapshot = RunSnapshot::from_profile_with_volume_identities(
         RunId::new(1),
         &profile,
@@ -427,7 +427,7 @@ fn resume_blocks_legacy_local_runs_without_a_recorded_volume_identity() {
         Peer::new("destination", destination),
     );
     let mut store =
-        RunEvidenceStore::open(&root.join("evidence.db")).expect("evidence store should open");
+        RunEvidenceStore::open(root.join("evidence.db")).expect("evidence store should open");
     let legacy_snapshot = RunSnapshot::from_profile(RunId::new(1), &profile, Default::default())
         .expect("legacy snapshot should be valid");
     store

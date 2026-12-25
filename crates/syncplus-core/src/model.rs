@@ -40,18 +40,13 @@ pub enum PeerEndpoint {
     Ssh(SshPeer),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum SshAuthentication {
+    #[default]
     Key,
     Agent,
     InteractivePassword,
     SavedPassword(SavedSecretReference),
-}
-
-impl Default for SshAuthentication {
-    fn default() -> Self {
-        Self::Key
-    }
 }
 
 /// A nonsecret identifier for a password stored in the desktop OS keyring.
@@ -364,16 +359,11 @@ pub enum DeletionMethod {
     PermanentRemoval,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PartialTransferPolicy {
+    #[default]
     Cleanup,
     KeepPartialForResume,
-}
-
-impl Default for PartialTransferPolicy {
-    fn default() -> Self {
-        Self::Cleanup
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

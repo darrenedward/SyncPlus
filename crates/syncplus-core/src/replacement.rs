@@ -186,7 +186,7 @@ where
     F: FnOnce(&Path) -> Result<(), ReplacementError>,
 {
     check_cancelled(&should_cancel)?;
-    let source_before = SourceObservation::capture_with_cancel(source, || should_cancel())
+    let source_before = SourceObservation::capture_with_cancel(source, &should_cancel)
         .map_err(map_verification_error)?;
     let temporary_kind = match partial_policy {
         PartialTransferPolicy::Cleanup => "temporary",
@@ -227,11 +227,11 @@ where
         let temporary_destination = source_before
             .content_proof()
             .map(|content| {
-                verify_content_with_cancel(&temporary, &content, || should_cancel())
+                verify_content_with_cancel(&temporary, &content, &should_cancel)
                     .map_err(map_verification_error)
             })
             .transpose()?;
-        let source_after = SourceObservation::capture_with_cancel(source, || should_cancel())
+        let source_after = SourceObservation::capture_with_cancel(source, &should_cancel)
             .map_err(map_verification_error)?;
         if source_after != source_before {
             return Err(VerificationError::SourceChanged.into());
@@ -343,7 +343,7 @@ where
         let installed_destination = source_before
             .content_proof()
             .map(|content| {
-                verify_content_with_cancel(destination, &content, || should_cancel())
+                verify_content_with_cancel(destination, &content, &should_cancel)
                     .map_err(map_verification_error)
             })
             .transpose()
@@ -379,7 +379,7 @@ where
                 ),
             ));
         }
-        let final_source = match SourceObservation::capture_with_cancel(source, || should_cancel())
+        let final_source = match SourceObservation::capture_with_cancel(source, &should_cancel)
             .map_err(map_verification_error)
         {
             Ok(observation) => observation,
@@ -532,12 +532,12 @@ fn restore_after_failed_install(
             "the installed destination changed type before rollback after {original_error}"
         ));
     }
-    if let Some(expected_content) = expected_content {
-        if let Err(error) = verify_content(destination, &expected_content) {
-            return ReplacementError::RecoveryUncertain(format!(
-                "the installed destination content changed before rollback after {original_error}: {error}"
-            ));
-        }
+    if let Some(expected_content) = expected_content
+        && let Err(error) = verify_content(destination, &expected_content)
+    {
+        return ReplacementError::RecoveryUncertain(format!(
+            "the installed destination content changed before rollback after {original_error}: {error}"
+        ));
     }
     let failed_destination = match temporary_sibling(destination, "failed") {
         Ok(path) => path,
@@ -565,12 +565,12 @@ fn restore_after_failed_install(
             ));
         }
     };
-    if let Some(expected_content) = expected_content {
-        if let Err(error) = verify_content(&failed_destination, &expected_content) {
-            return ReplacementError::RecoveryUncertain(format!(
-                "the preserved failed destination changed after {original_error}: {error}"
-            ));
-        }
+    if let Some(expected_content) = expected_content
+        && let Err(error) = verify_content(&failed_destination, &expected_content)
+    {
+        return ReplacementError::RecoveryUncertain(format!(
+            "the preserved failed destination changed after {original_error}: {error}"
+        ));
     }
     if previous_destination.is_some() {
         restore_previous(destination, previous_destination, original_error)
@@ -587,12 +587,12 @@ fn restore_previous(
     previous_destination: Option<&Path>,
     original_error: ReplacementError,
 ) -> ReplacementError {
-    if let Some(previous) = previous_destination {
-        if let Err(error) = rename_without_replacement(previous, destination) {
-            return ReplacementError::RecoveryUncertain(format!(
-                "could not restore the previous destination after {original_error}: {error}"
-            ));
-        }
+    if let Some(previous) = previous_destination
+        && let Err(error) = rename_without_replacement(previous, destination)
+    {
+        return ReplacementError::RecoveryUncertain(format!(
+            "could not restore the previous destination after {original_error}: {error}"
+        ));
     }
     original_error
 }
