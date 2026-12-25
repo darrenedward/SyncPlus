@@ -132,12 +132,11 @@ fn active_sync_run_owns_validated_options_and_authorizations_from_start() {
         AuthorizationSnapshot::new(true, false),
     )
     .expect("valid profile");
-    assert_eq!(run.snapshot().validated_options().safe_delete(), true);
-    assert_eq!(
+    assert!(run.snapshot().validated_options().safe_delete());
+    assert!(
         run.snapshot()
             .authorizations()
-            .allow_unattended_destructive(),
-        true
+            .allow_unattended_destructive()
     );
     assert_eq!(run.snapshot().profile(), &profile);
 }
@@ -1105,10 +1104,7 @@ fn snapshot_and_journal_types_cannot_capture_passwords_or_file_contents() {
     let rendered = format!("{snapshot:?}{planned:?}");
     assert!(!rendered.contains("password"));
     assert!(!rendered.contains("PRIVATE_FILE_CONTENT"));
-    assert_eq!(
-        snapshot.authorizations().allow_unattended_destructive(),
-        true
-    );
+    assert!(snapshot.authorizations().allow_unattended_destructive());
 }
 
 struct TestDatabase(PathBuf);

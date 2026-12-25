@@ -432,7 +432,7 @@ fn excluded_source_items_keep_source_not_empty_in_real_reconciliation() {
     let finding = reconciliation
         .findings()
         .iter()
-        .find(|finding| finding.relative_path() == PathBuf::from("keep.tmp"))
+        .find(|finding| finding.relative_path() == "keep.tmp")
         .expect("excluded item should be reported");
     assert!(matches!(
         finding.reason(),

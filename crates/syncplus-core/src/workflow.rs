@@ -282,7 +282,7 @@ impl RunWorkflow {
             Err(error) => {
                 let error = WorkflowError::from(error);
                 mark_unattended_blocked(store, run_id, profile, &error)?;
-                return Err(error.into());
+                return Err(error);
             }
         };
         let confirmed = match analysis.confirm(profile) {
@@ -290,7 +290,7 @@ impl RunWorkflow {
             Err(error) => {
                 let error = WorkflowError::from(error);
                 mark_unattended_blocked(store, run_id, profile, &error)?;
-                return Err(error.into());
+                return Err(error);
             }
         };
         if let Err(error) = self.recheck_precheck(
@@ -2173,22 +2173,22 @@ impl RunWorkflow {
             ),
         };
         store.record_reconciliation(run_id, &reconciliation)?;
-        if profile.mode() == crate::SyncMode::Mirror {
-            if let Some(current) = current_analysis.as_ref() {
-                let current_peer_a =
-                    SourceInventorySnapshot::from_inventory(current.source_inventory());
-                let current_peer_b =
-                    SourceInventorySnapshot::from_inventory(current.destination_inventory());
-                let baseline = SyncBaseline::from_reconciled_inventories(
-                    profile.name(),
-                    &current_peer_a,
-                    &current_peer_b,
-                    &journal,
-                    &reconciliation,
-                    profile.options().metadata,
-                );
-                store.update_mirror_baseline(&baseline)?;
-            }
+        if profile.mode() == crate::SyncMode::Mirror
+            && let Some(current) = current_analysis.as_ref()
+        {
+            let current_peer_a =
+                SourceInventorySnapshot::from_inventory(current.source_inventory());
+            let current_peer_b =
+                SourceInventorySnapshot::from_inventory(current.destination_inventory());
+            let baseline = SyncBaseline::from_reconciled_inventories(
+                profile.name(),
+                &current_peer_a,
+                &current_peer_b,
+                &journal,
+                &reconciliation,
+                profile.options().metadata,
+            );
+            store.update_mirror_baseline(&baseline)?;
         }
         Ok(store.load_report(run_id)?)
     }
@@ -2968,35 +2968,34 @@ where
             if matches!(
                 action.resolution(),
                 ConflictResolution::PreserveBoth | ConflictResolution::RenamePreserveForReview
-            ) {
-                if let Some(report) = executor.preserved_copy_report(action.relative_path()) {
-                    return report
-                        .items()
-                        .iter()
-                        .map(|item| {
-                            let outcome = match item.outcome() {
-                                PreservedCopyExecutionOutcome::Copied => {
-                                    MirrorResolutionOutcome::Completed
-                                }
-                                PreservedCopyExecutionOutcome::Unresolved(error) => {
-                                    MirrorResolutionOutcome::Unresolved(
-                                        preserved_copy_failure_reason(error),
-                                    )
-                                }
-                            };
-                            MirrorResolutionReportItem::new(
-                                item.copy().original_path(),
-                                Some(item.copy().generated_path()),
-                                item.copy().resolution(),
-                                action.operation(),
-                                Some(item.copy().source_peer()),
-                                Some(item.copy().target_peer()),
-                                outcome,
-                                MirrorResolutionReviewState::ReviewLater,
-                            )
-                        })
-                        .collect::<Vec<_>>();
-                }
+            ) && let Some(report) = executor.preserved_copy_report(action.relative_path())
+            {
+                return report
+                    .items()
+                    .iter()
+                    .map(|item| {
+                        let outcome = match item.outcome() {
+                            PreservedCopyExecutionOutcome::Copied => {
+                                MirrorResolutionOutcome::Completed
+                            }
+                            PreservedCopyExecutionOutcome::Unresolved(error) => {
+                                MirrorResolutionOutcome::Unresolved(preserved_copy_failure_reason(
+                                    error,
+                                ))
+                            }
+                        };
+                        MirrorResolutionReportItem::new(
+                            item.copy().original_path(),
+                            Some(item.copy().generated_path()),
+                            item.copy().resolution(),
+                            action.operation(),
+                            Some(item.copy().source_peer()),
+                            Some(item.copy().target_peer()),
+                            outcome,
+                            MirrorResolutionReviewState::ReviewLater,
+                        )
+                    })
+                    .collect::<Vec<_>>();
             }
             vec![MirrorResolutionReportItem::new(
                 action.relative_path(),
@@ -4288,7 +4287,7 @@ mod tests {
             .with_source(OneWaySource::PeerB)
             .with_mode(SyncMode::Mirror);
 
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
         let report = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
             .execute(
                 RunId::new(1),
@@ -4350,7 +4349,7 @@ mod tests {
         write_file(&fixture.source().join("a.txt"), b"original A");
         write_file(&fixture.destination().join("b.txt"), b"original B");
         let profile = fixture.profile().with_mode(SyncMode::Mirror);
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         let report = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
             .execute(
@@ -4399,7 +4398,7 @@ mod tests {
         write_file(&fixture.destination().join("gone.txt"), b"same item");
         let profile = fixture.profile().with_mode(SyncMode::Mirror);
         let workflow = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")));
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         workflow
             .execute(
@@ -4489,7 +4488,7 @@ mod tests {
             .expect("source symlink should be creatable");
         fs::create_dir_all(fixture.destination()).expect("destination should be creatable");
 
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
         let report = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
             .execute(
                 RunId::new(1),
@@ -4517,12 +4516,11 @@ mod tests {
                 .next()
                 .is_none()
         );
-        assert_eq!(
+        assert!(
             fs::symlink_metadata(fixture.destination().join("run-link"))
                 .expect("symlink should transfer")
                 .file_type()
-                .is_symlink(),
-            true
+                .is_symlink()
         );
         assert_eq!(
             fs::read_link(fixture.destination().join("run-link"))
@@ -4584,7 +4582,7 @@ mod tests {
             b"existing skip",
         );
         let profile = fixture.profile().with_exclusion("*.tmp");
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
             .execute(
@@ -4613,14 +4611,14 @@ mod tests {
     #[test]
     fn unsupported_special_files_remain_visible_and_keep_the_source() {
         let fixture = Fixture::new();
-        fs::create_dir_all(&fixture.source()).expect("source should be creatable");
+        fs::create_dir_all(fixture.source()).expect("source should be creatable");
         let special = fixture.source().join("named-pipe");
         let special_c = CString::new(special.as_os_str().as_bytes())
             .expect("fixture path should not contain a NUL byte");
         let result = unsafe { libc::mkfifo(special_c.as_ptr(), 0o644) };
         assert_eq!(result, 0, "special fixture should be creatable");
         fs::create_dir_all(fixture.destination()).expect("destination should be creatable");
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         let report = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
             .execute(
@@ -4671,7 +4669,7 @@ mod tests {
             deletion_method: Some(DeletionMethod::Trash),
             ..SyncOptions::default()
         });
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         let report = RunWorkflow::new(RecoveryMethod::trash(&trash))
             .execute(
@@ -4705,7 +4703,7 @@ mod tests {
         let fixture = Fixture::new();
         write_file(&fixture.source().join("pending.txt"), b"pending");
         fs::create_dir_all(fixture.destination()).expect("destination should be creatable");
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         let error = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
             .execute(
@@ -4743,7 +4741,7 @@ mod tests {
             RecoveryMethod::trash(fixture.root.join("trash")),
             registry,
         );
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         let error = workflow
             .execute(
@@ -4777,7 +4775,7 @@ mod tests {
         write_file(&source, b"verified local transfer");
         fs::create_dir_all(fixture.destination()).expect("destination should be creatable");
         let expected = ContentProof::from_path(&source).expect("source proof");
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         let report = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
             .execute(
@@ -4805,7 +4803,7 @@ mod tests {
         assert!(destination.is_file());
 
         drop(store);
-        let reopened = RunEvidenceStore::open(&fixture.database()).expect("reopen evidence store");
+        let reopened = RunEvidenceStore::open(fixture.database()).expect("reopen evidence store");
         let persisted = reopened
             .load_report(RunId::new(1))
             .expect("persisted report");
@@ -4819,7 +4817,7 @@ mod tests {
         let destination = fixture.destination().join("journal-boundary.txt");
         write_file(&source, b"filesystem changed before journal failure");
         fs::create_dir_all(fixture.destination()).expect("destination should be creatable");
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
         store.fail_next_event_phase_for_test("completed");
 
         let error = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
@@ -4857,7 +4855,7 @@ mod tests {
         write_file(&source, b"open boundary");
         write_file(&destination, b"open boundary");
         let source_proof = ContentProof::from_path(&source).expect("source proof");
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
         let run_id = RunId::new(1);
         let plan = fixture.profile();
         let snapshot = RunSnapshot::from_profile(run_id, &plan, AuthorizationSnapshot::default())
@@ -4914,7 +4912,7 @@ mod tests {
         let destination = fixture.destination().join("sqlite-boundary.txt");
         write_file(&source, b"SQLite boundary");
         fs::create_dir_all(fixture.destination()).expect("destination should be creatable");
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
         store
             .connection()
             .execute_batch(
@@ -4984,7 +4982,7 @@ mod tests {
         let confirmed = analysis
             .confirm(&fixture.profile())
             .expect("confirmed analysis");
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
         let calls = AtomicUsize::new(0);
         let report = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
             .execute_confirmed_with_authorizations(
@@ -5039,7 +5037,7 @@ mod tests {
             None,
         )
         .expect("resolution review should start");
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         let report = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
             .execute_resolution_run(
@@ -5080,7 +5078,7 @@ mod tests {
         assert!(report.can_mark_review_cleared());
 
         drop(store);
-        let reopened = RunEvidenceStore::open(&fixture.database()).expect("reopen evidence store");
+        let reopened = RunEvidenceStore::open(fixture.database()).expect("reopen evidence store");
         let persisted = reopened.load_report(RunId::new(1)).expect("load report");
         assert_eq!(persisted.mirror_resolutions(), report.mirror_resolutions());
         assert_eq!(persisted.status(), RunReportStatus::Completed);
@@ -5102,7 +5100,7 @@ mod tests {
             None,
         )
         .expect("resolution review should start");
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
         store.fail_next_event_phase_for_test("completed");
 
         let report = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
@@ -5148,7 +5146,7 @@ mod tests {
             None,
         )
         .expect("preservation review should start");
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         let report = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
             .execute_resolution_run(
@@ -5213,7 +5211,7 @@ mod tests {
             None,
         )
         .expect("preservation review should start");
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         let report = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
             .execute_resolution_run(
@@ -5263,7 +5261,7 @@ mod tests {
             None,
         )
         .expect("deferred review should start");
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         let report = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
             .execute_resolution_run(
@@ -5301,7 +5299,7 @@ mod tests {
             partial_transfer_policy: PartialTransferPolicy::KeepPartialForResume,
             ..SyncOptions::default()
         });
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
         let calls = AtomicUsize::new(0);
         let workflow = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")));
 
@@ -5376,7 +5374,7 @@ mod tests {
         write_file(&fixture.source().join("b.txt"), b"b");
         fs::create_dir_all(fixture.destination()).expect("destination should be creatable");
 
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
         let report = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
             .execute(
                 RunId::new(1),
@@ -5479,7 +5477,7 @@ mod tests {
         });
         let trash = fixture.root.join("trash");
         fs::create_dir_all(&trash).expect("trash should be creatable");
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
         let report = RunWorkflow::new(RecoveryMethod::trash(&trash))
             .execute(
                 RunId::new(1),
@@ -5542,7 +5540,7 @@ mod tests {
             ..SyncOptions::default()
         });
         let workflow = RunWorkflow::new(RecoveryMethod::trash(&recovery_path));
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         let blocked = workflow
             .execute(
@@ -5582,7 +5580,7 @@ mod tests {
 
         drop(store);
         let mut store =
-            RunEvidenceStore::open(&fixture.database()).expect("reopened evidence store");
+            RunEvidenceStore::open(fixture.database()).expect("reopened evidence store");
         let persisted_inventory = store
             .load_source_inventory(RunId::new(1))
             .expect("Source Inventory should survive restart");
@@ -5634,7 +5632,7 @@ mod tests {
         let snapshot =
             crate::RunSnapshot::from_profile(run_id, &profile, AuthorizationSnapshot::default())
                 .expect("snapshot");
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
         store.begin_run(&snapshot).expect("persist snapshot");
         store
             .append_event(
@@ -5706,7 +5704,7 @@ mod tests {
             Some(destination_volume_identity),
         )
         .expect("snapshot");
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
         store.begin_run(&snapshot).expect("persist snapshot");
         store
             .append_event(
@@ -5767,7 +5765,7 @@ mod tests {
         let (profile, ssh) = ssh_profile(&fixture, false);
         let (credential, host_permit, precheck) = ssh_permits(&profile, &ssh);
         let backend = FakeSshBackend::new(fixture.remote()).with_retry_on_first_call();
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         let report = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
             .execute_ssh(
@@ -5808,7 +5806,7 @@ mod tests {
         let (profile, ssh) = ssh_profile(&fixture, true);
         let (credential, host_permit, precheck) = ssh_permits(&profile, &ssh);
         let backend = FakeSshBackend::new(fixture.remote());
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         let report = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
             .execute_ssh(
@@ -5850,7 +5848,7 @@ mod tests {
         let (profile, ssh) = ssh_safe_delete_profile(&fixture);
         let (credential, host_permit, precheck) = ssh_permits_with_trash(&profile, &ssh, true);
         let backend = FakeSshBackend::new(fixture.remote()).with_remote_trash();
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         let report = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
             .execute_ssh(
@@ -5910,7 +5908,7 @@ mod tests {
                 .relative_path(),
             Path::new("report.txt")
         );
-        let reopened = RunEvidenceStore::open(&fixture.database()).expect("reopen evidence store");
+        let reopened = RunEvidenceStore::open(fixture.database()).expect("reopen evidence store");
         let reopened_report = reopened
             .load_report(RunId::new(1))
             .expect("reopened report");
@@ -5940,7 +5938,7 @@ mod tests {
         let backend = FakeSshBackend::new(fixture.remote())
             .with_remote_trash()
             .with_recovery_failure();
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         let report = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
             .execute_ssh(
@@ -5975,7 +5973,7 @@ mod tests {
         let (profile, ssh) = ssh_safe_delete_profile(&fixture);
         let (_, host_permit, valid_precheck) = ssh_permits_with_trash(&profile, &ssh, true);
         let backend = FakeSshBackend::new(fixture.remote());
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         let result = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
             .execute_ssh(
@@ -6020,7 +6018,7 @@ mod tests {
         });
         let (credential, host_permit, precheck) = ssh_permits_with_trash(&profile, &ssh, false);
         let backend = FakeSshBackend::new(fixture.remote());
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         let result = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
             .execute_ssh(
@@ -6054,7 +6052,7 @@ mod tests {
         let (profile, ssh) = ssh_profile(&fixture, false);
         let (credential, host_permit, precheck) = ssh_permits(&profile, &ssh);
         let backend = FakeSshBackend::new(fixture.remote()).with_mismatched_destination();
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         let report = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
             .execute_ssh(
@@ -6091,7 +6089,7 @@ mod tests {
         let (credential, host_permit, precheck) = ssh_permits(&profile, &ssh);
         let backend = FakeSshBackend::new(fixture.remote());
         let workflow = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")));
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
+        let mut store = RunEvidenceStore::open(fixture.database()).expect("evidence store");
 
         let cancelled = workflow
             .execute_ssh(

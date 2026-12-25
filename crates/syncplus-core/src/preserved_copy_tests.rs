@@ -54,12 +54,12 @@ fn preserve_both_plans_distinct_copies_on_each_peer_without_overwriting_original
     assert!(plan.copies().iter().any(|copy| {
         copy.source_peer() == PeerSide::PeerA
             && copy.target_peer() == PeerSide::PeerB
-            && copy.generated_path() == PathBuf::from("report (Peer A).pdf")
+            && copy.generated_path() == "report (Peer A).pdf"
     }));
     assert!(plan.copies().iter().any(|copy| {
         copy.source_peer() == PeerSide::PeerB
             && copy.target_peer() == PeerSide::PeerA
-            && copy.generated_path() == PathBuf::from("report (Peer B).pdf")
+            && copy.generated_path() == "report (Peer B).pdf"
     }));
 }
 

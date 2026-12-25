@@ -285,15 +285,15 @@ impl ConflictReview {
                 .iter()
                 .filter(|item| item.outcome() == AnalysisOutcome::Included)
             {
-                if item.item_type() == ItemType::RegularFile {
-                    if let Some(hash) = item.content_fingerprint() {
-                        locations.push((
-                            *hash,
-                            side,
-                            item.relative_path().to_path_buf(),
-                            review_evidence(inventory, side, item, text_preview_limit),
-                        ));
-                    }
+                if item.item_type() == ItemType::RegularFile
+                    && let Some(hash) = item.content_fingerprint()
+                {
+                    locations.push((
+                        *hash,
+                        side,
+                        item.relative_path().to_path_buf(),
+                        review_evidence(inventory, side, item, text_preview_limit),
+                    ));
                 }
             }
         }
@@ -381,10 +381,11 @@ impl MirrorReviewEquality {
         if self.metadata.symlink_targets() && left.symlink_target() != right.symlink_target() {
             return false;
         }
-        self.metadata
-            .timestamps()
-            .then(|| left.modified_at_unix_nanos() == right.modified_at_unix_nanos())
-            .unwrap_or(true)
+        if self.metadata.timestamps() {
+            left.modified_at_unix_nanos() == right.modified_at_unix_nanos()
+        } else {
+            true
+        }
     }
 }
 

@@ -66,7 +66,7 @@ fn baseline_comparison_reports_new_changed_absent_and_unchanged_per_peer() {
     assert_eq!(
         comparisons
             .iter()
-            .find(|item| item.relative_path() == PathBuf::from("unchanged"))
+            .find(|item| item.relative_path() == "unchanged")
             .unwrap()
             .peer_a(),
         SyncBaselineItemStatus::Unchanged
@@ -74,7 +74,7 @@ fn baseline_comparison_reports_new_changed_absent_and_unchanged_per_peer() {
     assert_eq!(
         comparisons
             .iter()
-            .find(|item| item.relative_path() == PathBuf::from("new"))
+            .find(|item| item.relative_path() == "new")
             .unwrap()
             .peer_a(),
         SyncBaselineItemStatus::New
@@ -82,7 +82,7 @@ fn baseline_comparison_reports_new_changed_absent_and_unchanged_per_peer() {
     assert_eq!(
         comparisons
             .iter()
-            .find(|item| item.relative_path() == PathBuf::from("changed"))
+            .find(|item| item.relative_path() == "changed")
             .unwrap()
             .peer_b(),
         SyncBaselineItemStatus::Changed
@@ -90,7 +90,7 @@ fn baseline_comparison_reports_new_changed_absent_and_unchanged_per_peer() {
     assert_eq!(
         comparisons
             .iter()
-            .find(|item| item.relative_path() == PathBuf::from("absent"))
+            .find(|item| item.relative_path() == "absent")
             .unwrap()
             .peer_a(),
         SyncBaselineItemStatus::Absent

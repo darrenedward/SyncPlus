@@ -329,7 +329,7 @@ mod tests {
 
     impl SshHostIdentityProbe for FixedProbe {
         fn probe(&self, _peer: &SshPeer) -> Result<SshHostFingerprint, SshHostIdentityError> {
-            Ok(self.0.clone())
+            Ok(self.0)
         }
     }
 

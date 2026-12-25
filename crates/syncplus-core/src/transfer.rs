@@ -221,10 +221,10 @@ impl ControlledTransfer {
                 if source_metadata.file_type().is_dir() {
                     fs::create_dir(temporary)
                         .map_err(|error| ReplacementError::Io(error.to_string()))?;
-                    if let Ok(destination_metadata) = fs::symlink_metadata(&destination) {
-                        if destination_metadata.file_type().is_dir() {
-                            preserve_existing_directory(&destination, temporary)?;
-                        }
+                    if let Ok(destination_metadata) = fs::symlink_metadata(&destination)
+                        && destination_metadata.file_type().is_dir()
+                    {
+                        preserve_existing_directory(&destination, temporary)?;
                     }
                     #[cfg(unix)]
                     if options.metadata().executable_permissions() {

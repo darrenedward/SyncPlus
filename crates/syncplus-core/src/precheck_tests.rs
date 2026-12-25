@@ -748,8 +748,7 @@ fn local_naming_precheck_covers_unicode_reserved_invalid_and_total_path_rules() 
             .any(|conflict| conflict.rule() == crate::NamingRule::UnicodeNormalizationCollision)
     );
     assert!(conflicts.iter().any(|conflict| {
-        conflict.rule() == crate::NamingRule::ReservedName
-            && conflict.source_path() == PathBuf::from("CON.txt")
+        conflict.rule() == crate::NamingRule::ReservedName && conflict.source_path() == "CON.txt"
     }));
     assert!(
         conflicts
