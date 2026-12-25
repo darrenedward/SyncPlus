@@ -478,6 +478,22 @@ volume from `SYNCPLUS_EXTERNAL_FILESYSTEM_ROOT`, falling back to `/mnt/elements`
 or `/media`; set that variable explicitly when the evidence host mounts the
 case-insensitive or restricted volume somewhere else.
 
+When the evidence host has no case-insensitive or restricted volume, provision
+a throwaway VFAT loop device instead: create an image (`dd bs=1M count=512
+if=/dev/zero of=<image>`), format it with `mkfs.vfat -n SYNCPLUSRST`, attach
+it with `sudo losetup -f --show <image>`, then mount it under `pkexec` with
+`-o uid=$(id -u),gid=$(id -g),umask=022` so the unprivileged gate user owns
+the mount, and point `SYNCPLUS_EXTERNAL_FILESYSTEM_ROOT` at the mount point.
+After an evidence run, tear down with `pkexec umount` plus `pkexec losetup -d`
+but keep the image file on disk so re-provisioning costs seconds rather than
+another formatting round-trip. One VFAT quirk is worth recording because the
+collision test depends on it: the driver rejects every Windows-invalid
+character (`:` `"` `?` `*` `<` `|` `\` `>`) at `open()` time, so the test probes
+candidate hostile names until the volume accepts one — the name that lands
+carries U+007F DEL, which survives `open()` yet still trips the control-
+character rule for the same `NamingRule::InvalidCharacter` verdict the case
+asserts.
+
 ## Help and user-facing requirements
 
 Help must explain exactly what each mode and option does, why it matters, when to use it, what it may remove, what recovery costs, and what limitations apply. Important messages must identify the path, peer, account, reason, and next action.
