@@ -7,9 +7,9 @@ use std::{
 };
 
 use crate::{
-    ActionId, ActionOutcome, ActionReason, DeletionMethod, FileMetadataProof, JournalEvent, OneWayPlan,
-    PlanAction, PlanActionKind, RecoveryEvidence, RemovalResult, RunEvidenceStore, RunId,
-    VerificationError, VerifiedReplacement,
+    ActionId, ActionOutcome, ActionReason, DeletionMethod, FileMetadataProof, JournalEvent,
+    OneWayPlan, PlanAction, PlanActionKind, RecoveryEvidence, RemovalResult, RunEvidenceStore,
+    RunId, VerificationError, VerifiedReplacement,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,11 +17,15 @@ pub enum RecoveryMethod {
     /// A caller-provided recovery directory for the verified Trash boundary.
     /// Native OS Trash discovery, provenance, and Restore remain part of the
     /// parent recovery-method issue.
-    VerifiedRecoveryFolder { root: PathBuf },
+    VerifiedRecoveryFolder {
+        root: PathBuf,
+    },
     /// The platform's user Trash data root. The caller must pass the
     /// validated per-user XDG data directory; this never invokes a shell or
     /// silently changes to permanent removal.
-    NativeTrash { data_root: PathBuf },
+    NativeTrash {
+        data_root: PathBuf,
+    },
     PermanentRemoval,
 }
 
@@ -35,7 +39,9 @@ impl RecoveryMethod {
     }
 
     pub fn native_trash(data_root: impl Into<PathBuf>) -> Self {
-        Self::NativeTrash { data_root: data_root.into() }
+        Self::NativeTrash {
+            data_root: data_root.into(),
+        }
     }
 
     pub const fn permanent_removal() -> Self {
@@ -94,7 +100,9 @@ impl std::fmt::Display for SafeDeleteError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidPlan(reason) => write!(formatter, "invalid Safe Delete plan: {reason}"),
-            Self::InvalidAction(reason) => write!(formatter, "invalid Safe Delete action: {reason}"),
+            Self::InvalidAction(reason) => {
+                write!(formatter, "invalid Safe Delete action: {reason}")
+            }
             Self::Verification(error) => error.fmt(formatter),
             Self::RecoveryUnavailable(reason) => {
                 write!(formatter, "Safe Delete recovery is unavailable: {reason}")
@@ -221,13 +229,11 @@ impl SafeDeleteExecutor {
             ));
         }
         let options = plan.specification().options();
-        let selected_method = options
-            .deletion_method()
-            .ok_or_else(|| {
-                SafeDeleteError::InvalidPlan(
-                    "Safe Delete requires an explicitly selected deletion method".to_owned(),
-                )
-            })?;
+        let selected_method = options.deletion_method().ok_or_else(|| {
+            SafeDeleteError::InvalidPlan(
+                "Safe Delete requires an explicitly selected deletion method".to_owned(),
+            )
+        })?;
         if selected_method != self.recovery_method.deletion_method() {
             return Err(SafeDeleteError::InvalidAction(
                 "the executor method does not match the frozen profile selection".to_owned(),
@@ -260,14 +266,14 @@ impl SafeDeleteExecutor {
             ));
         }
         if let Err(error) =
-        validate_source_item_path(plan.specification().source_root(), action.relative_path())
+            validate_source_item_path(plan.specification().source_root(), action.relative_path())
         {
             return self.fail_unresolved(run_id, action.action_id(), store, error);
         }
         let source_root = match fs::canonicalize(plan.specification().source_root()) {
             Ok(path) => path,
             Err(error) => {
-                return self.fail_unresolved(run_id, action.action_id(), store, io_error(error))
+                return self.fail_unresolved(run_id, action.action_id(), store, io_error(error));
             }
         };
         let source = source_root.join(action.relative_path());
@@ -284,7 +290,8 @@ impl SafeDeleteExecutor {
                 ),
             );
         }
-        if let Err(error) = ensure_journaled_source_proof(run_id, action.action_id(), proof, store) {
+        if let Err(error) = ensure_journaled_source_proof(run_id, action.action_id(), proof, store)
+        {
             return self.fail_unresolved(run_id, action.action_id(), store, error);
         }
         if proof.source_before() != proof.source_after() {
@@ -332,7 +339,7 @@ impl SafeDeleteExecutor {
                     action.action_id(),
                     store,
                     SafeDeleteError::Verification(error),
-                )
+                );
             }
         };
         if !proof
@@ -347,80 +354,70 @@ impl SafeDeleteExecutor {
                 SafeDeleteError::Verification(VerificationError::HashMismatch),
             );
         }
-        let (recovery_target, provenance) = if let Some(recovery_root) = self.recovery_method.recovery_root() {
-            let (_recovery_root, recovery_target, same_filesystem) =
-                match validate_recovery_root(&source_root, &source, &recovery_root)
-                {
-                    Ok(layout) => layout,
+        let (recovery_target, provenance) =
+            if let Some(recovery_root) = self.recovery_method.recovery_root() {
+                let (_recovery_root, recovery_target, same_filesystem) =
+                    match validate_recovery_root(&source_root, &source, &recovery_root) {
+                        Ok(layout) => layout,
+                        Err(error) => {
+                            return self.fail_unresolved(run_id, action.action_id(), store, error);
+                        }
+                    };
+                match fs::symlink_metadata(&recovery_target) {
+                    Ok(_) => {
+                        return self.fail_unresolved(
+                            run_id,
+                            action.action_id(),
+                            store,
+                            SafeDeleteError::RecoveryUnavailable(
+                                "the recovery target already exists".to_owned(),
+                            ),
+                        );
+                    }
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => {}
                     Err(error) => {
                         return self.fail_unresolved(
                             run_id,
                             action.action_id(),
                             store,
-                            error,
-                        )
+                            io_error(error),
+                        );
                     }
-                };
-            match fs::symlink_metadata(&recovery_target) {
-                Ok(_) => {
-                    return self.fail_unresolved(
-                        run_id,
-                        action.action_id(),
-                        store,
-                        SafeDeleteError::RecoveryUnavailable(
-                            "the recovery target already exists".to_owned(),
-                        ),
-                    )
                 }
-                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-                Err(error) => {
-                    return self.fail_unresolved(
-                        run_id,
-                        action.action_id(),
-                        store,
-                        io_error(error),
-                    )
-                }
-            }
-            if !same_filesystem {
-                if let Err(error) =
-                    ensure_recovery_space(
+                if !same_filesystem {
+                    if let Err(error) = ensure_recovery_space(
                         &recovery_root,
-                        proof
-                            .source_after()
-                            .content_proof()
-                            .map_or_else(
-                                || proof.source_after().metadata().size(),
-                                |content| content.size(),
-                            ),
-                    )
-                {
-                    return self.fail_unresolved(run_id, action.action_id(), store, error);
+                        proof.source_after().content_proof().map_or_else(
+                            || proof.source_after().metadata().size(),
+                            |content| content.size(),
+                        ),
+                    ) {
+                        return self.fail_unresolved(run_id, action.action_id(), store, error);
+                    }
                 }
-            }
-            let snapshot = store.load_snapshot(run_id)?;
-            let peer = match action.source_side() {
-                crate::PeerSide::PeerA => snapshot.profile().peer_a().name(),
-                crate::PeerSide::PeerB => snapshot.profile().peer_b().name(),
+                let snapshot = store.load_snapshot(run_id)?;
+                let peer = match action.source_side() {
+                    crate::PeerSide::PeerA => snapshot.profile().peer_a().name(),
+                    crate::PeerSide::PeerB => snapshot.profile().peer_b().name(),
+                };
+                let source_metadata = proof.source_after().metadata();
+                let provenance = crate::RecoveryProvenance::new_for_action_with_target(
+                    action.action_id(),
+                    peer,
+                    source_root.clone(),
+                    action.relative_path().to_path_buf(),
+                    run_id,
+                    selected_method,
+                    source_metadata.item_type(),
+                    proof.source_after().content_proof(),
+                    source_metadata.identity(),
+                    source_metadata.symlink_target().map(Path::to_path_buf),
+                )
+                .map_err(|error| SafeDeleteError::RecoveryUnavailable(error.to_string()))?;
+                (Some(recovery_target), Some(provenance))
+            } else {
+                (None, None)
             };
-            let source_metadata = proof.source_after().metadata();
-            let provenance = crate::RecoveryProvenance::new_for_action_with_target(
-                action.action_id(),
-                peer,
-                source_root.clone(),
-                action.relative_path().to_path_buf(),
-                run_id,
-                selected_method,
-                source_metadata.item_type(),
-                proof.source_after().content_proof(),
-                source_metadata.identity(),
-                source_metadata.symlink_target().map(Path::to_path_buf),
-            )
-            .map_err(|error| SafeDeleteError::RecoveryUnavailable(error.to_string()))?;
-            (Some(recovery_target), Some(provenance))
-        } else {
-            (None, None)
-        };
 
         let transfer_evidence = RecoveryEvidence::new(
             now_unix_nanos(),
@@ -433,9 +430,9 @@ impl SafeDeleteExecutor {
                 .content_proof()
                 .map(|content| content.size())
                 .or_else(|| Some(proof.source_after().metadata().size())),
-            destination_content.map(|content| content.size()).or_else(|| {
-                Some(proof.source_after().metadata().size())
-            }),
+            destination_content
+                .map(|content| content.size())
+                .or_else(|| Some(proof.source_after().metadata().size())),
             proof
                 .source_after()
                 .content_proof()
@@ -485,7 +482,7 @@ impl SafeDeleteExecutor {
                     &destination,
                     recovery_target.as_deref(),
                     error,
-                )
+                );
             }
         };
         if let Err(storage_error) = store.append_event(
@@ -544,7 +541,10 @@ impl SafeDeleteExecutor {
                 })?;
                 let (recovery_root, recovery_target, same_filesystem) =
                     validate_recovery_root(source_root, source, &recovery_root)?;
-                if matches!(self.recovery_method, RecoveryMethod::VerifiedRecoveryFolder { .. }) {
+                if matches!(
+                    self.recovery_method,
+                    RecoveryMethod::VerifiedRecoveryFolder { .. }
+                ) {
                     if let Some(parent) = recovery_target.parent() {
                         fs::create_dir_all(parent).map_err(io_error)?;
                     }
@@ -630,24 +630,43 @@ impl SafeDeleteExecutor {
         let RecoveryMethod::NativeTrash { .. } = self.recovery_method else {
             return Ok(None);
         };
-        let info_root = recovery_target.parent().and_then(Path::parent).ok_or_else(|| {
-            SafeDeleteError::RecoveryUnavailable("native Trash target has no info directory".to_owned())
-        })?.join("info");
+        let info_root = recovery_target
+            .parent()
+            .and_then(Path::parent)
+            .ok_or_else(|| {
+                SafeDeleteError::RecoveryUnavailable(
+                    "native Trash target has no info directory".to_owned(),
+                )
+            })?
+            .join("info");
         fs::create_dir_all(&info_root).map_err(io_error)?;
         let name = recovery_target.file_name().ok_or_else(|| {
             SafeDeleteError::RecoveryUnavailable("native Trash target has no file name".to_owned())
         })?;
         let info = info_root.join(name).with_extension("trashinfo");
         if info.exists() {
-            return Err(SafeDeleteError::RecoveryUnavailable("native Trash provenance already exists".to_owned()));
+            return Err(SafeDeleteError::RecoveryUnavailable(
+                "native Trash provenance already exists".to_owned(),
+            ));
         }
-        let escaped = source.to_string_lossy().replace('%', "%25").replace('\n', "%0A");
-        let contents = format!("[Trash Info]\nPath={escaped}\nDeletionDate={}\n", now_unix_nanos());
-        let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&info).map_err(io_error)?;
+        let escaped = source
+            .to_string_lossy()
+            .replace('%', "%25")
+            .replace('\n', "%0A");
+        let contents = format!(
+            "[Trash Info]\nPath={escaped}\nDeletionDate={}\n",
+            now_unix_nanos()
+        );
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&info)
+            .map_err(io_error)?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            file.set_permissions(fs::Permissions::from_mode(0o600)).map_err(io_error)?;
+            file.set_permissions(fs::Permissions::from_mode(0o600))
+                .map_err(io_error)?;
         }
         file.write_all(contents.as_bytes()).map_err(io_error)?;
         file.sync_all().map_err(io_error)?;
@@ -704,15 +723,14 @@ impl SafeDeleteExecutor {
                 source_guard.retain();
                 return Err(error);
             }
-            let verification = ensure_entry_absent(&source_parent, &source_name)
-                .and_then(|()| {
-                    verify_recovery_entry(
-                        &recovery_parent,
-                        &recovery_name,
-                        proof,
-                        metadata_requirements,
-                    )
-                });
+            let verification = ensure_entry_absent(&source_parent, &source_name).and_then(|()| {
+                verify_recovery_entry(
+                    &recovery_parent,
+                    &recovery_name,
+                    proof,
+                    metadata_requirements,
+                )
+            });
             if let Err(error) = verification {
                 drop(source_lock);
                 if restore_source_from_guard(&source_guard, &source_parent, &source_name, proof)
@@ -733,12 +751,7 @@ impl SafeDeleteExecutor {
             Ok(RemovalAttempt {
                 result: RemovalResult::new(
                     DeletionMethod::Trash,
-                    removal_evidence(
-                        Some(recovery_target),
-                        true,
-                        proof,
-                        Some(provenance.clone()),
-                    ),
+                    removal_evidence(Some(recovery_target), true, proof, Some(provenance.clone())),
                 ),
                 source_guard,
             })
@@ -793,8 +806,7 @@ impl SafeDeleteExecutor {
 
             if proof.source_after().metadata().item_type() != crate::ItemType::RegularFile {
                 return Err(SafeDeleteError::RecoveryUnavailable(
-                    "cross-filesystem recovery currently supports regular files only"
-                        .to_owned(),
+                    "cross-filesystem recovery currently supports regular files only".to_owned(),
                 ));
             }
 
@@ -802,8 +814,7 @@ impl SafeDeleteExecutor {
             ensure_recovery_space(recovery_target, source_size)?;
             let (recovery_parent, recovery_name) =
                 open_or_create_relative_parent(recovery_root, relative_path)?;
-            let mut source_guard =
-                create_source_guard_for_path(source_root, relative_path, proof)?;
+            let mut source_guard = create_source_guard_for_path(source_root, relative_path, proof)?;
             let (mut temporary, temporary_name) =
                 create_recovery_temporary(&recovery_parent, &recovery_name)?;
             let copy_result = (|| {
@@ -866,16 +877,7 @@ impl SafeDeleteExecutor {
         store: &mut RunEvidenceStore,
         error: SafeDeleteError,
     ) -> Result<T, SafeDeleteError> {
-        self.append_failure_event(
-            run_id,
-            action_id,
-            store,
-            None,
-            None,
-            None,
-            &error,
-            false,
-        )?;
+        self.append_failure_event(run_id, action_id, store, None, None, None, &error, false)?;
         Err(error)
     }
 
@@ -1009,8 +1011,7 @@ fn ensure_journaled_source_proof(
     };
     if planned.item_type() != source.metadata().item_type()
         || planned.size() != source.metadata().size()
-        || planned.modified_at_unix_nanos()
-            != source.metadata().modified_at_unix_nanos()
+        || planned.modified_at_unix_nanos() != source.metadata().modified_at_unix_nanos()
         || planned.identity() != source.metadata().identity()
         || !content_matches
     {
@@ -1021,7 +1022,10 @@ fn ensure_journaled_source_proof(
     Ok(())
 }
 
-fn validate_source_item_path(source_root: &Path, relative_path: &Path) -> Result<(), SafeDeleteError> {
+fn validate_source_item_path(
+    source_root: &Path,
+    relative_path: &Path,
+) -> Result<(), SafeDeleteError> {
     validate_relative_path(relative_path)?;
     let source_root_metadata = fs::symlink_metadata(source_root).map_err(io_error)?;
     if !source_root_metadata.is_dir() || source_root_metadata.file_type().is_symlink() {
@@ -1300,11 +1304,7 @@ fn create_recovery_temporary(
             libc::openat(
                 parent.as_raw_fd(),
                 temporary_name.as_ptr(),
-                libc::O_RDWR
-                    | libc::O_CREAT
-                    | libc::O_EXCL
-                    | libc::O_NOFOLLOW
-                    | libc::O_CLOEXEC,
+                libc::O_RDWR | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC,
                 0o600,
             )
         };
@@ -1363,9 +1363,7 @@ fn copy_source_without_following(
             .source_after()
             .metadata()
             .modified_at()
-            .ok_or_else(|| {
-                SafeDeleteError::Verification(VerificationError::HashMismatch)
-            })?;
+            .ok_or_else(|| SafeDeleteError::Verification(VerificationError::HashMismatch))?;
         destination_file
             .set_modified(modified_at)
             .map_err(io_error)?;
@@ -1374,10 +1372,7 @@ fn copy_source_without_following(
 }
 
 #[cfg(target_os = "linux")]
-fn cleanup_recovery_temporary(
-    parent: &std::os::fd::OwnedFd,
-    name: &std::ffi::CString,
-) {
+fn cleanup_recovery_temporary(parent: &std::os::fd::OwnedFd, name: &std::ffi::CString) {
     use std::os::fd::AsRawFd;
 
     unsafe {
@@ -1386,10 +1381,11 @@ fn cleanup_recovery_temporary(
 }
 
 #[cfg(target_os = "linux")]
-fn open_source_file(source_root: &Path, relative_path: &Path) -> Result<std::fs::File, SafeDeleteError> {
-    use std::{
-        os::fd::{AsRawFd, FromRawFd},
-    };
+fn open_source_file(
+    source_root: &Path,
+    relative_path: &Path,
+) -> Result<std::fs::File, SafeDeleteError> {
+    use std::os::fd::{AsRawFd, FromRawFd};
 
     let (parent, name) = open_relative_parent(source_root, relative_path)?;
     let fd = unsafe {
@@ -1413,7 +1409,9 @@ fn open_source_file(
 ) -> Result<std::fs::File, SafeDeleteError> {
     let mut options = std::fs::OpenOptions::new();
     options.read(true);
-    options.open(source_root.join(relative_path)).map_err(io_error)
+    options
+        .open(source_root.join(relative_path))
+        .map_err(io_error)
 }
 
 #[cfg(target_os = "linux")]
@@ -1481,7 +1479,7 @@ fn open_relative_parent(
         _ => {
             return Err(SafeDeleteError::InvalidAction(
                 "source removal requires a named item".to_owned(),
-            ))
+            ));
         }
     };
     for component in components.iter().take(components.len().saturating_sub(1)) {
@@ -1496,10 +1494,7 @@ fn open_relative_parent(
             libc::openat(
                 fd.as_raw_fd(),
                 name.as_ptr(),
-                libc::O_RDONLY
-                    | libc::O_DIRECTORY
-                    | libc::O_NOFOLLOW
-                    | libc::O_CLOEXEC,
+                libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
             )
         };
         if child < 0 {
@@ -1531,7 +1526,7 @@ fn open_or_create_relative_parent(
         _ => {
             return Err(SafeDeleteError::InvalidAction(
                 "source removal requires a named item".to_owned(),
-            ))
+            ));
         }
     };
     for component in components.iter().take(components.len().saturating_sub(1)) {
@@ -1546,10 +1541,7 @@ fn open_or_create_relative_parent(
             libc::openat(
                 fd.as_raw_fd(),
                 name.as_ptr(),
-                libc::O_RDONLY
-                    | libc::O_DIRECTORY
-                    | libc::O_NOFOLLOW
-                    | libc::O_CLOEXEC,
+                libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
             )
         };
         if child >= 0 {
@@ -1571,10 +1563,7 @@ fn open_or_create_relative_parent(
             libc::openat(
                 fd.as_raw_fd(),
                 name.as_ptr(),
-                libc::O_RDONLY
-                    | libc::O_DIRECTORY
-                    | libc::O_NOFOLLOW
-                    | libc::O_CLOEXEC,
+                libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
             )
         };
         if child < 0 {
@@ -1741,9 +1730,7 @@ fn ensure_source_entry_matches(
     name: &std::ffi::CString,
     proof: &crate::VerifiedTransferProof,
 ) -> Result<Option<std::fs::File>, SafeDeleteError> {
-    use std::{
-        os::fd::{AsRawFd, FromRawFd},
-    };
+    use std::os::fd::{AsRawFd, FromRawFd};
 
     let mut status = std::mem::MaybeUninit::<libc::stat>::uninit();
     let result = unsafe {
@@ -1770,7 +1757,7 @@ fn ensure_source_entry_matches(
         _ => {
             return Err(SafeDeleteError::Verification(
                 VerificationError::UnsupportedItem,
-            ))
+            ));
         }
     };
     if status.st_dev as u64 != expected_identity.device()
@@ -1779,7 +1766,11 @@ fn ensure_source_entry_matches(
         || status.st_size as u64 != proof.source_after().metadata().size()
         || status.st_mode & libc::S_IFMT != expected_file_type
         || status.st_mode & 0o7777
-            != proof.source_after().metadata().permissions().unwrap_or_default()
+            != proof
+                .source_after()
+                .metadata()
+                .permissions()
+                .unwrap_or_default()
     {
         return Err(SafeDeleteError::Verification(
             VerificationError::SourceChanged,

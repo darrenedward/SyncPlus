@@ -4,14 +4,13 @@ use std::{
 };
 
 use crate::storage::{ClaimedScheduledRun, SyncProfileId};
-use crate::{
-    CredentialResolver, PrecheckProbe, RemotePrecheckPermit,
-    MissedScheduleDecision, PersistedSyncProfile, RunEvidenceStore, RunReport, RunSnapshot,
-    RunWorkflow, RunReportStatus, PrecheckFailure, SecretStore, SshHostTrustPermit,
-    SchedulerEventKind,
-    SshRunBackend, SshRunMode, StorageError, WorkflowError, PeerScopeLockRegistry,
-};
 use crate::workflow::mark_unattended_blocked;
+use crate::{
+    CredentialResolver, MissedScheduleDecision, PeerScopeLockRegistry, PersistedSyncProfile,
+    PrecheckFailure, PrecheckProbe, RemotePrecheckPermit, RunEvidenceStore, RunReport,
+    RunReportStatus, RunSnapshot, RunWorkflow, SchedulerEventKind, SecretStore, SshHostTrustPermit,
+    SshRunBackend, SshRunMode, StorageError, WorkflowError,
+};
 
 /// A clock boundary kept outside scheduling policy so due-run behavior can be
 /// tested without changing the machine clock.
@@ -222,7 +221,10 @@ impl ScheduledRun {
         store: &mut RunEvidenceStore,
         error: &WorkflowError,
     ) -> Result<(), WorkflowError> {
-        let kind = if matches!(error, WorkflowError::Precheck(PrecheckFailure::ScopeLocked(_))) {
+        let kind = if matches!(
+            error,
+            WorkflowError::Precheck(PrecheckFailure::ScopeLocked(_))
+        ) {
             SchedulerEventKind::SkippedOverlap
         } else {
             store
@@ -231,10 +233,11 @@ impl ScheduledRun {
                     RunReportStatus::Blocked => SchedulerEventKind::BlockedPreflight,
                     RunReportStatus::Cancelled => SchedulerEventKind::Cancelled,
                     RunReportStatus::Interrupted => SchedulerEventKind::Interrupted,
-                    RunReportStatus::CompletedWithReviewRequired | RunReportStatus::RecoveryReview => {
-                        SchedulerEventKind::PendingReview
+                    RunReportStatus::CompletedWithReviewRequired
+                    | RunReportStatus::RecoveryReview => SchedulerEventKind::PendingReview,
+                    RunReportStatus::Failed | RunReportStatus::InProgress => {
+                        SchedulerEventKind::Failed
                     }
-                    RunReportStatus::Failed | RunReportStatus::InProgress => SchedulerEventKind::Failed,
                     RunReportStatus::Completed | RunReportStatus::ReviewCleared => {
                         SchedulerEventKind::Failed
                     }
@@ -385,13 +388,13 @@ mod tests {
         AccessSnapshot, ApplicationMode, CredentialResolver, DeletionMethod, LocalPrecheckProbe,
         MissedScheduleDecision, PasswordSource, Peer, PeerScope, PeerScopeLockRegistry,
         ProcessSupervisor, RecoveryEvidence, RecoveryMethod, RemotePrecheckObservation,
-        RemotePrecheckRequest, RemoteRsyncCapability, RemoteSha256Capability, RemoteTrashCapability,
-        ResolvedSshCredential, RunEvidenceStore, RunId, RunReportStatus, SchedulerEventKind,
-        SchedulerNotificationSink, ScopeLockOwner, SecretStore, SecretStoreError, SecretValue,
-        SshAuthentication, SshHostFingerprint, SshHostIdentityError, SshHostIdentityProbe,
-        SshPeer, SshRemotePrecheck, SshRemotePrecheckProbe, SshRunBackend, SshRunError,
-        SshTransferEvidence, SshTransferRequest, SourceInventory, SyncOptions, SyncProfile,
-        SavedSecretReference,
+        RemotePrecheckRequest, RemoteRsyncCapability, RemoteSha256Capability,
+        RemoteTrashCapability, ResolvedSshCredential, RunEvidenceStore, RunId, RunReportStatus,
+        SavedSecretReference, SchedulerEventKind, SchedulerNotificationSink, ScopeLockOwner,
+        SecretStore, SecretStoreError, SecretValue, SourceInventory, SshAuthentication,
+        SshHostFingerprint, SshHostIdentityError, SshHostIdentityProbe, SshPeer, SshRemotePrecheck,
+        SshRemotePrecheckProbe, SshRunBackend, SshRunError, SshTransferEvidence,
+        SshTransferRequest, SyncOptions, SyncProfile,
     };
 
     static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(1);
@@ -428,10 +431,7 @@ mod tests {
     struct FixedHostProbe;
 
     impl SshHostIdentityProbe for FixedHostProbe {
-        fn probe(
-            &self,
-            _peer: &SshPeer,
-        ) -> Result<SshHostFingerprint, SshHostIdentityError> {
+        fn probe(&self, _peer: &SshPeer) -> Result<SshHostFingerprint, SshHostIdentityError> {
             Ok(SshHostFingerprint::sha256([4; 32]))
         }
     }
@@ -459,10 +459,7 @@ mod tests {
     struct UnusedSshBackend;
 
     impl SshHostIdentityProbe for UnusedSshBackend {
-        fn probe(
-            &self,
-            _peer: &SshPeer,
-        ) -> Result<SshHostFingerprint, SshHostIdentityError> {
+        fn probe(&self, _peer: &SshPeer) -> Result<SshHostFingerprint, SshHostIdentityError> {
             Ok(SshHostFingerprint::sha256([4; 32]))
         }
     }
@@ -535,19 +532,38 @@ mod tests {
         let schedule = crate::ScheduleDefinition::new_with_next_run_at(1, "UTC", true, Some(100))
             .expect("schedule");
         store
-            .update_schedule_at(persisted.id(), Some(schedule), ApplicationMode::Advanced, 100)
+            .update_schedule_at(
+                persisted.id(),
+                Some(schedule),
+                ApplicationMode::Advanced,
+                100,
+            )
             .expect("schedule update");
 
         let scheduler = BackgroundScheduler::with_clock(FixedClock(100));
         let mut claims = scheduler.poll_due(&mut store).expect("due poll");
         assert_eq!(claims.len(), 1);
-        assert!(scheduler.poll_due(&mut store).expect("second due poll").is_empty());
+        assert!(
+            scheduler
+                .poll_due(&mut store)
+                .expect("second due poll")
+                .is_empty()
+        );
         let claim = claims.pop().expect("claim");
         let workflow = crate::RunWorkflow::new(RecoveryMethod::trash(root.join("trash")));
         let report = claim
-            .execute(&workflow, &LocalPrecheckProbe::default(), &mut store, || false)
+            .execute(
+                &workflow,
+                &LocalPrecheckProbe::default(),
+                &mut store,
+                || false,
+            )
             .expect("scheduled run");
-        assert_eq!(report.status(), RunReportStatus::Completed, "report: {report:?}");
+        assert_eq!(
+            report.status(),
+            RunReportStatus::Completed,
+            "report: {report:?}"
+        );
         assert_eq!(
             fs::read(destination.join("scheduled.txt")).expect("destination file"),
             b"scheduled data"
@@ -578,13 +594,8 @@ mod tests {
         );
         let mut store = RunEvidenceStore::open_in_memory().expect("store");
         let persisted = store.create_profile(&profile).expect("profile");
-        let schedule = crate::ScheduleDefinition::new_with_next_run_at(
-            1,
-            "UTC",
-            false,
-            None,
-        )
-        .expect("disabled schedule");
+        let schedule = crate::ScheduleDefinition::new_with_next_run_at(1, "UTC", false, None)
+            .expect("disabled schedule");
         store
             .update_schedule_at(persisted.id(), Some(schedule), ApplicationMode::Simple, 100)
             .expect("schedule update");
@@ -629,7 +640,12 @@ mod tests {
         let schedule = crate::ScheduleDefinition::new_with_next_run_at(1, "UTC", true, Some(100))
             .expect("schedule");
         store
-            .update_schedule_at(persisted.id(), Some(schedule), ApplicationMode::Advanced, 100)
+            .update_schedule_at(
+                persisted.id(),
+                Some(schedule),
+                ApplicationMode::Advanced,
+                100,
+            )
             .expect("schedule update");
 
         let scheduler = BackgroundScheduler::with_clock(FixedClock(100));
@@ -654,10 +670,12 @@ mod tests {
                 .bandwidth_limit_kib_per_second(),
             Some(512)
         );
-        assert!(claim
-            .snapshot()
-            .authorizations()
-            .allow_unattended_destructive());
+        assert!(
+            claim
+                .snapshot()
+                .authorizations()
+                .allow_unattended_destructive()
+        );
         assert_eq!(
             store
                 .load_profile(persisted.id())
@@ -697,7 +715,12 @@ mod tests {
         let schedule = crate::ScheduleDefinition::new_with_next_run_at(1, "UTC", true, Some(100))
             .expect("schedule");
         store
-            .update_schedule_at(persisted.id(), Some(schedule), ApplicationMode::Advanced, 100)
+            .update_schedule_at(
+                persisted.id(),
+                Some(schedule),
+                ApplicationMode::Advanced,
+                100,
+            )
             .expect("schedule update");
         let claim = BackgroundScheduler::with_clock(FixedClock(100))
             .poll_due(&mut store)
@@ -741,15 +764,25 @@ mod tests {
             || false,
         );
 
-        assert!(result.is_err(), "missing unattended credential must block the run");
+        assert!(
+            result.is_err(),
+            "missing unattended credential must block the run"
+        );
         assert!(source.join("must-remain.txt").exists());
         assert_eq!(
             store.load_report(claim.run_id()).expect("report").status(),
             RunReportStatus::Blocked
         );
-        assert!(store.list_scheduler_events().expect("events").iter().any(|event| {
-            event.run_id() == claim.run_id() && event.kind() == SchedulerEventKind::BlockedPreflight
-        }));
+        assert!(
+            store
+                .list_scheduler_events()
+                .expect("events")
+                .iter()
+                .any(|event| {
+                    event.run_id() == claim.run_id()
+                        && event.kind() == SchedulerEventKind::BlockedPreflight
+                })
+        );
         fs::remove_dir_all(root).expect("fixture cleanup");
     }
 
@@ -771,7 +804,12 @@ mod tests {
         let schedule = crate::ScheduleDefinition::new_with_next_run_at(1, "UTC", true, Some(100))
             .expect("schedule");
         store
-            .update_schedule_at(persisted.id(), Some(schedule), ApplicationMode::Advanced, 100)
+            .update_schedule_at(
+                persisted.id(),
+                Some(schedule),
+                ApplicationMode::Advanced,
+                100,
+            )
             .expect("schedule update");
         let scheduler = BackgroundScheduler::with_clock(FixedClock(100));
         let claim = scheduler
@@ -781,7 +819,12 @@ mod tests {
             .expect("claim");
         let workflow = crate::RunWorkflow::new(RecoveryMethod::trash(root.join("trash")));
         claim
-            .execute(&workflow, &LocalPrecheckProbe::default(), &mut store, || false)
+            .execute(
+                &workflow,
+                &LocalPrecheckProbe::default(),
+                &mut store,
+                || false,
+            )
             .expect("scheduled run");
 
         let event = store
@@ -792,7 +835,10 @@ mod tests {
             .expect("completed event");
         let notification = event.notification();
         assert_eq!(notification.event_id(), event.event_id());
-        assert_eq!(notification.action(), crate::SchedulerNotificationAction::OpenReport(claim.run_id()));
+        assert_eq!(
+            notification.action(),
+            crate::SchedulerNotificationAction::OpenReport(claim.run_id())
+        );
         assert!(!notification.reason().is_empty());
         assert!(!notification.next_action().is_empty());
         assert!(!notification.reason().contains("scheduled data"));
@@ -807,19 +853,28 @@ mod tests {
                 Err(crate::NotificationDeliveryError::Unavailable)
             }
         }
-        let report_before = store.load_report(claim.run_id()).expect("report before delivery");
-        assert!(store
-            .deliver_scheduler_notification(event.event_id(), &mut FailingSink)
-            .is_err());
+        let report_before = store
+            .load_report(claim.run_id())
+            .expect("report before delivery");
+        assert!(
+            store
+                .deliver_scheduler_notification(event.event_id(), &mut FailingSink)
+                .is_err()
+        );
         assert_eq!(
-            store.load_report(claim.run_id()).expect("report after delivery").status(),
+            store
+                .load_report(claim.run_id())
+                .expect("report after delivery")
+                .status(),
             report_before.status()
         );
-        assert!(store
-            .list_scheduler_events()
-            .expect("events after delivery")
-            .iter()
-            .any(|candidate| candidate.event_id() == event.event_id()));
+        assert!(
+            store
+                .list_scheduler_events()
+                .expect("events after delivery")
+                .iter()
+                .any(|candidate| candidate.event_id() == event.event_id())
+        );
         fs::remove_dir_all(root).expect("fixture cleanup");
     }
 
@@ -846,7 +901,12 @@ mod tests {
         let schedule = crate::ScheduleDefinition::new_with_next_run_at(1, "UTC", true, Some(100))
             .expect("schedule");
         store
-            .update_schedule_at(persisted.id(), Some(schedule), ApplicationMode::Advanced, 100)
+            .update_schedule_at(
+                persisted.id(),
+                Some(schedule),
+                ApplicationMode::Advanced,
+                100,
+            )
             .expect("schedule update");
         let scheduler = BackgroundScheduler::with_clock(FixedClock(100));
         let claim = scheduler
@@ -855,9 +915,16 @@ mod tests {
             .pop()
             .expect("claim");
         let workflow = crate::RunWorkflow::new(RecoveryMethod::trash(root.join("trash")));
-        assert!(claim
-            .execute(&workflow, &LocalPrecheckProbe::default(), &mut store, || false)
-            .is_err());
+        assert!(
+            claim
+                .execute(
+                    &workflow,
+                    &LocalPrecheckProbe::default(),
+                    &mut store,
+                    || false
+                )
+                .is_err()
+        );
         let report = store.load_report(claim.run_id()).expect("report");
         assert_eq!(report.status(), RunReportStatus::Blocked);
         let blocked_reason = report.blocked_reason().expect("blocked reason");
@@ -873,7 +940,9 @@ mod tests {
         }));
         let missed = events
             .iter()
-            .find(|event| event.run_id() == claim.run_id() && event.kind() == SchedulerEventKind::Missed)
+            .find(|event| {
+                event.run_id() == claim.run_id() && event.kind() == SchedulerEventKind::Missed
+            })
             .expect("missed event");
         assert_eq!(
             missed.notification().action(),
@@ -909,7 +978,12 @@ mod tests {
         let schedule = crate::ScheduleDefinition::new_with_next_run_at(1, "UTC", true, Some(100))
             .expect("schedule");
         store
-            .update_schedule_at(persisted.id(), Some(schedule), ApplicationMode::Advanced, 100)
+            .update_schedule_at(
+                persisted.id(),
+                Some(schedule),
+                ApplicationMode::Advanced,
+                100,
+            )
             .expect("schedule update");
         let scheduler = BackgroundScheduler::with_clock(FixedClock(100));
         let claim = scheduler
@@ -932,9 +1006,17 @@ mod tests {
         );
 
         let error = claim
-            .execute(&workflow, &LocalPrecheckProbe::default(), &mut store, || false)
+            .execute(
+                &workflow,
+                &LocalPrecheckProbe::default(),
+                &mut store,
+                || false,
+            )
             .expect_err("an overlapping scheduled run must be skipped");
-        assert!(matches!(error, crate::WorkflowError::Precheck(crate::PrecheckFailure::ScopeLocked(_))));
+        assert!(matches!(
+            error,
+            crate::WorkflowError::Precheck(crate::PrecheckFailure::ScopeLocked(_))
+        ));
         let report = store.load_report(claim.run_id()).expect("blocked report");
         assert_eq!(report.status(), RunReportStatus::Blocked);
         let reason = report.blocked_reason().expect("skip reason");
@@ -961,7 +1043,12 @@ mod tests {
         let schedule = crate::ScheduleDefinition::new_with_next_run_at(1, "UTC", true, Some(100))
             .expect("schedule");
         store
-            .update_schedule_at(persisted.id(), Some(schedule), ApplicationMode::Advanced, 100)
+            .update_schedule_at(
+                persisted.id(),
+                Some(schedule),
+                ApplicationMode::Advanced,
+                100,
+            )
             .expect("schedule update");
         let workflow = crate::RunWorkflow::new(RecoveryMethod::trash(root.join("trash")));
 
@@ -973,9 +1060,16 @@ mod tests {
                 .pop()
                 .expect("claim");
             assert_eq!(claim.scheduled_at_unix_seconds(), expected_scheduled_at);
-            assert!(claim
-                .execute(&workflow, &LocalPrecheckProbe::default(), &mut store, || false)
-                .is_err());
+            assert!(
+                claim
+                    .execute(
+                        &workflow,
+                        &LocalPrecheckProbe::default(),
+                        &mut store,
+                        || false
+                    )
+                    .is_err()
+            );
         }
 
         let notices = store
@@ -1018,7 +1112,12 @@ mod tests {
         let schedule = crate::ScheduleDefinition::new_with_next_run_at(1, "UTC", true, Some(100))
             .expect("schedule");
         store
-            .update_schedule_at(persisted.id(), Some(schedule), ApplicationMode::Advanced, 100)
+            .update_schedule_at(
+                persisted.id(),
+                Some(schedule),
+                ApplicationMode::Advanced,
+                100,
+            )
             .expect("schedule update");
         let scheduler = BackgroundScheduler::with_clock(FixedClock(100));
         let claim = scheduler
@@ -1027,9 +1126,16 @@ mod tests {
             .pop()
             .expect("claim");
         let workflow = crate::RunWorkflow::new(RecoveryMethod::trash(root.join("trash")));
-        assert!(claim
-            .execute(&workflow, &LocalPrecheckProbe::default(), &mut store, || false)
-            .is_err());
+        assert!(
+            claim
+                .execute(
+                    &workflow,
+                    &LocalPrecheckProbe::default(),
+                    &mut store,
+                    || false
+                )
+                .is_err()
+        );
         let notice = store
             .list_missed_schedule_notices()
             .expect("missed notices")
@@ -1073,7 +1179,10 @@ mod tests {
             MissedScheduleDecision::RunNow
         );
         assert_eq!(
-            store.load_report(claim.run_id()).expect("old report").status(),
+            store
+                .load_report(claim.run_id())
+                .expect("old report")
+                .status(),
             RunReportStatus::Blocked
         );
         fs::remove_dir_all(root).expect("fixture cleanup");

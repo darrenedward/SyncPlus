@@ -8,8 +8,8 @@ use std::{
 };
 
 use crate::{
-    verify_content, ConflictResolution, ConflictResolutionAction, DestinationNamingPolicy,
-    ItemType, NamingRule, PeerSide, SourceObservation,
+    ConflictResolution, ConflictResolutionAction, DestinationNamingPolicy, ItemType, NamingRule,
+    PeerSide, SourceObservation, verify_content,
 };
 
 static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(1);
@@ -23,27 +23,48 @@ pub enum PreservedCopyReviewState {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PreservedCopyError {
-    UnsafeRelativePath { path: PathBuf },
-    MissingFileName { path: PathBuf },
-    NonUtf8FileName { path: PathBuf },
-    InvalidGeneratedPath { path: PathBuf, rule: NamingRule },
-    NoAvailableName { path: PathBuf, source_peer: PeerSide },
+    UnsafeRelativePath {
+        path: PathBuf,
+    },
+    MissingFileName {
+        path: PathBuf,
+    },
+    NonUtf8FileName {
+        path: PathBuf,
+    },
+    InvalidGeneratedPath {
+        path: PathBuf,
+        rule: NamingRule,
+    },
+    NoAvailableName {
+        path: PathBuf,
+        source_peer: PeerSide,
+    },
 }
 
 impl fmt::Display for PreservedCopyError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnsafeRelativePath { path } => {
-                write!(formatter, "preserved-copy path is not a safe relative path: {path:?}")
+                write!(
+                    formatter,
+                    "preserved-copy path is not a safe relative path: {path:?}"
+                )
             }
             Self::MissingFileName { path } => {
                 write!(formatter, "preserved-copy path has no file name: {path:?}")
             }
             Self::NonUtf8FileName { path } => {
-                write!(formatter, "preserved-copy path has a non-UTF-8 file name: {path:?}")
+                write!(
+                    formatter,
+                    "preserved-copy path has a non-UTF-8 file name: {path:?}"
+                )
             }
             Self::InvalidGeneratedPath { path, rule } => {
-                write!(formatter, "generated preserved-copy path {path:?} violates {rule:?}")
+                write!(
+                    formatter,
+                    "generated preserved-copy path {path:?} violates {rule:?}"
+                )
             }
             Self::NoAvailableName { path, source_peer } => write!(
                 formatter,
@@ -288,24 +309,45 @@ pub enum PreservedCopyExecutionError {
 impl fmt::Display for PreservedCopyExecutionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnsafePath(path) => write!(formatter, "preserved-copy path escapes its peer root: {path:?}"),
+            Self::UnsafePath(path) => write!(
+                formatter,
+                "preserved-copy path escapes its peer root: {path:?}"
+            ),
             Self::SourceUnavailable(path, reason) => {
-                write!(formatter, "preserved-copy source {path:?} is unavailable: {reason}")
+                write!(
+                    formatter,
+                    "preserved-copy source {path:?} is unavailable: {reason}"
+                )
             }
             Self::UnsupportedItem(path) => {
-                write!(formatter, "preserved-copy source is not a regular file: {path:?}")
+                write!(
+                    formatter,
+                    "preserved-copy source is not a regular file: {path:?}"
+                )
             }
             Self::DestinationOccupied(path) => {
-                write!(formatter, "preserved-copy destination is already occupied: {path:?}")
+                write!(
+                    formatter,
+                    "preserved-copy destination is already occupied: {path:?}"
+                )
             }
             Self::Io(path, reason) => {
-                write!(formatter, "preserved-copy filesystem operation failed at {path:?}: {reason}")
+                write!(
+                    formatter,
+                    "preserved-copy filesystem operation failed at {path:?}: {reason}"
+                )
             }
             Self::Verification(path, reason) => {
-                write!(formatter, "preserved-copy verification failed at {path:?}: {reason}")
+                write!(
+                    formatter,
+                    "preserved-copy verification failed at {path:?}: {reason}"
+                )
             }
             Self::SourceChanged(path) => {
-                write!(formatter, "preserved-copy source changed during copying: {path:?}")
+                write!(
+                    formatter,
+                    "preserved-copy source changed during copying: {path:?}"
+                )
             }
         }
     }
@@ -346,12 +388,9 @@ impl PreservedCopyExecutionReport {
     }
 
     pub fn has_unresolved(&self) -> bool {
-        self.items.iter().any(|item| {
-            matches!(
-                item.outcome(),
-                PreservedCopyExecutionOutcome::Unresolved(_)
-            )
-        })
+        self.items
+            .iter()
+            .any(|item| matches!(item.outcome(), PreservedCopyExecutionOutcome::Unresolved(_)))
     }
 }
 
@@ -393,10 +432,12 @@ impl PreservedCopyExecutor {
         &self,
         copy: &PreservedCopyReportItem,
     ) -> Result<(), PreservedCopyExecutionError> {
-        validate_relative_path(copy.original_path())
-            .map_err(|_| PreservedCopyExecutionError::UnsafePath(copy.original_path().to_path_buf()))?;
-        validate_relative_path(copy.generated_path())
-            .map_err(|_| PreservedCopyExecutionError::UnsafePath(copy.generated_path().to_path_buf()))?;
+        validate_relative_path(copy.original_path()).map_err(|_| {
+            PreservedCopyExecutionError::UnsafePath(copy.original_path().to_path_buf())
+        })?;
+        validate_relative_path(copy.generated_path()).map_err(|_| {
+            PreservedCopyExecutionError::UnsafePath(copy.generated_path().to_path_buf())
+        })?;
 
         let source_root = self.root(copy.source_peer());
         let target_root = self.root(copy.target_peer());
@@ -412,9 +453,9 @@ impl PreservedCopyExecutor {
             return Err(PreservedCopyExecutionError::UnsupportedItem(source));
         }
         let expected = source_observation.content();
-        let parent = target.parent().ok_or_else(|| {
-            PreservedCopyExecutionError::UnsafePath(target.clone())
-        })?;
+        let parent = target
+            .parent()
+            .ok_or_else(|| PreservedCopyExecutionError::UnsafePath(target.clone()))?;
         fs::create_dir_all(parent).map_err(|error| io_error(&target, error))?;
         ensure_within_root(target_root, &target)?;
         if fs::symlink_metadata(&target).is_ok() {
@@ -422,7 +463,12 @@ impl PreservedCopyExecutor {
         }
 
         let temporary = temporary_path(parent, target.file_name().unwrap_or_default());
-        let result = self.copy_to_temporary(&source, &temporary, &expected, source_observation.metadata().permissions());
+        let result = self.copy_to_temporary(
+            &source,
+            &temporary,
+            &expected,
+            source_observation.metadata().permissions(),
+        );
         if let Err(error) = result {
             let _ = fs::remove_file(&temporary);
             return Err(error);
@@ -439,8 +485,9 @@ impl PreservedCopyExecutor {
         if let Err(error) = fs::remove_file(&temporary) {
             return Err(io_error(&temporary, error));
         }
-        verify_content(&target, &expected)
-            .map_err(|error| PreservedCopyExecutionError::Verification(target.clone(), error.to_string()))?;
+        verify_content(&target, &expected).map_err(|error| {
+            PreservedCopyExecutionError::Verification(target.clone(), error.to_string())
+        })?;
         source_observation
             .recheck(&source)
             .map_err(|_| PreservedCopyExecutionError::SourceChanged(source))
@@ -459,11 +506,9 @@ impl PreservedCopyExecutor {
             .create_new(true)
             .open(temporary)
             .map_err(|error| io_error(temporary, error))?;
-        io::copy(&mut source_file, &mut destination)
-            .map_err(|error| io_error(temporary, error))?;
+        io::copy(&mut source_file, &mut destination).map_err(|error| io_error(temporary, error))?;
         if let Some(permissions) = permissions {
-            set_permissions(temporary, permissions)
-                .map_err(|error| io_error(temporary, error))?;
+            set_permissions(temporary, permissions).map_err(|error| io_error(temporary, error))?;
         }
         destination
             .sync_all()
@@ -484,7 +529,11 @@ impl PreservedCopyExecutor {
 
 fn temporary_path(parent: &Path, name: &std::ffi::OsStr) -> PathBuf {
     let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
-    parent.join(format!(".syncplus-preserved-{}-{}", id, name.to_string_lossy()))
+    parent.join(format!(
+        ".syncplus-preserved-{}-{}",
+        id,
+        name.to_string_lossy()
+    ))
 }
 
 fn open_source(path: &Path) -> Result<File, PreservedCopyExecutionError> {
@@ -495,9 +544,9 @@ fn open_source(path: &Path) -> Result<File, PreservedCopyExecutionError> {
         use std::os::unix::fs::OpenOptionsExt;
         options.custom_flags(libc::O_NOFOLLOW);
     }
-    options
-        .open(path)
-        .map_err(|error| PreservedCopyExecutionError::SourceUnavailable(path.to_path_buf(), error.to_string()))
+    options.open(path).map_err(|error| {
+        PreservedCopyExecutionError::SourceUnavailable(path.to_path_buf(), error.to_string())
+    })
 }
 
 fn set_permissions(path: &Path, permissions: u32) -> io::Result<()> {
@@ -514,13 +563,12 @@ fn set_permissions(path: &Path, permissions: u32) -> io::Result<()> {
 }
 
 fn ensure_within_root(root: &Path, path: &Path) -> Result<(), PreservedCopyExecutionError> {
-    let canonical_root = fs::canonicalize(root)
-        .map_err(|error| io_error(root, error))?;
+    let canonical_root = fs::canonicalize(root).map_err(|error| io_error(root, error))?;
     let existing_parent = path
         .parent()
         .ok_or_else(|| PreservedCopyExecutionError::UnsafePath(path.to_path_buf()))?;
-    let canonical_parent = fs::canonicalize(existing_parent)
-        .map_err(|error| io_error(existing_parent, error))?;
+    let canonical_parent =
+        fs::canonicalize(existing_parent).map_err(|error| io_error(existing_parent, error))?;
     if canonical_parent.starts_with(&canonical_root) {
         Ok(())
     } else {
@@ -596,12 +644,12 @@ fn allocate_copy(
             });
         }
 
-        suffix = suffix.checked_add(1).ok_or_else(|| {
-            PreservedCopyError::NoAvailableName {
+        suffix = suffix
+            .checked_add(1)
+            .ok_or_else(|| PreservedCopyError::NoAvailableName {
                 path: original_path.to_path_buf(),
                 source_peer,
-            }
-        })?;
+            })?;
     }
 }
 

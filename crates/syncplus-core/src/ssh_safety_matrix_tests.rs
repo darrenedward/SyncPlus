@@ -4,20 +4,23 @@ use std::{
     net::{TcpListener, TcpStream},
     path::{Path, PathBuf},
     process::{Child, Command, Output, Stdio},
-    sync::{atomic::{AtomicUsize, Ordering}, Arc},
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use crate::{
-    AccessSnapshot, ContentProof, FreshAnalysis, HostTrustMode, OneWaySource, Peer,
-    AskpassError, AskpassProvider, CredentialResolver, DesktopKeyring, ProcessInvocation,
-    ProcessSpecError, ProcessSpecification, RecoveryEvidence,
-    RemotePrecheckObservation, RemotePrecheckRequest, RemoteRsyncCapability,
-    RemoteSha256Capability, RemoteTrashCapability, ResolvedSshCredential, RunEvidenceStore,
-    SshAuthentication, SshHostFingerprint, SshHostIdentityError, SshHostIdentityProbe,
-    SshHostTrustController, SshPeer, SshRemotePrecheckProbe, SshRunBackend, SshRunError,
-    SshTransferEvidence, SshTransferRequest, SourceInventory, SyncProfile,
+    AccessSnapshot, AskpassError, AskpassProvider, ContentProof, CredentialResolver,
+    DesktopKeyring, FreshAnalysis, HostTrustMode, OneWaySource, Peer, ProcessInvocation,
+    ProcessSpecError, ProcessSpecification, RecoveryEvidence, RemotePrecheckObservation,
+    RemotePrecheckRequest, RemoteRsyncCapability, RemoteSha256Capability, RemoteTrashCapability,
+    ResolvedSshCredential, RunEvidenceStore, SourceInventory, SshAuthentication,
+    SshHostFingerprint, SshHostIdentityError, SshHostIdentityProbe, SshHostTrustController,
+    SshPeer, SshRemotePrecheckProbe, SshRunBackend, SshRunError, SshTransferEvidence,
+    SshTransferRequest, SyncProfile,
 };
 
 const TEST_TIMEOUT: Duration = Duration::from_secs(5);
@@ -191,11 +194,7 @@ impl DisposableSshPeer {
             OsString::from(format!("UserKnownHostsFile={}", self.known_hosts.display())),
             OsString::from("-o"),
             OsString::from("StrictHostKeyChecking=yes"),
-            OsString::from(format!(
-                "{}@{}",
-                self.peer.username(),
-                self.peer.server()
-            )),
+            OsString::from(format!("{}@{}", self.peer.username(), self.peer.server())),
         ]
     }
 
@@ -216,7 +215,10 @@ impl DisposableSshPeer {
         );
         let mut found_transport = false;
         for argument in &mut arguments {
-            if let Some(transport) = argument.to_str().filter(|value| value.starts_with("--rsh=ssh ")) {
+            if let Some(transport) = argument
+                .to_str()
+                .filter(|value| value.starts_with("--rsh=ssh "))
+            {
                 let mut secured = transport.to_owned();
                 secured.push_str(&known_hosts_option);
                 *argument = OsString::from(secured);
@@ -235,7 +237,10 @@ impl DisposableSshPeer {
     fn remote_sha256(&self, path: &Path) -> Result<[u8; 32], String> {
         let output = self.run_ssh(format!("sha256sum -- {}", shell_word(path)))?;
         if !output.status.success() {
-            return Err(format!("remote SHA-256 helper failed with {}", output.status));
+            return Err(format!(
+                "remote SHA-256 helper failed with {}",
+                output.status
+            ));
         }
         let text = String::from_utf8(output.stdout)
             .map_err(|_| "remote SHA-256 helper returned non-UTF-8 output".to_owned())?;
@@ -261,7 +266,10 @@ impl DisposableSshPeer {
         if output.status.success() {
             Ok(())
         } else {
-            Err(format!("remote staging install failed with {}", output.status))
+            Err(format!(
+                "remote staging install failed with {}",
+                output.status
+            ))
         }
     }
 }
@@ -339,10 +347,9 @@ where
 
 fn config_word(path: &Path) -> String {
     let value = path.to_string_lossy();
-    if value
-        .chars()
-        .all(|character| character.is_ascii_alphanumeric() || matches!(character, '/' | '.' | '_' | '-'))
-    {
+    if value.chars().all(|character| {
+        character.is_ascii_alphanumeric() || matches!(character, '/' | '.' | '_' | '-')
+    }) {
         value.into_owned()
     } else {
         format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
@@ -531,7 +538,9 @@ fn interactive_password_auth_uses_the_selected_method_and_redacts_the_secret() {
         .invocation()
         .expect("password One-Way invocation should be valid");
     assert!(invocation.arguments().iter().any(|argument| {
-        argument.to_string_lossy().contains("PreferredAuthentications=keyboard-interactive,password")
+        argument
+            .to_string_lossy()
+            .contains("PreferredAuthentications=keyboard-interactive,password")
     }));
     assert!(!specification.preview().contains("password-never-logged"));
 }
@@ -540,7 +549,11 @@ fn approved_remote_permit(
     profile: &SyncProfile,
     peer: &SshPeer,
     fingerprint: SshHostFingerprint,
-) -> (ResolvedSshCredential, crate::SshHostTrustPermit, crate::RemotePrecheckPermit) {
+) -> (
+    ResolvedSshCredential,
+    crate::SshHostTrustPermit,
+    crate::RemotePrecheckPermit,
+) {
     let credential = ResolvedSshCredential::Key {
         identity: peer
             .identity()
@@ -754,16 +767,25 @@ fn disposable_ssh_peer_exercises_push_pull_strict_identity_and_hostile_paths() {
         .inspect(peer.peer(), &FixedHostProbe(peer.fingerprint))
         .expect("first-use probe should complete");
     assert!(!first_use.is_approved());
-    assert!(trust.pre_mutation_permit(peer.peer(), &FixedHostProbe(peer.fingerprint)).is_err());
+    assert!(
+        trust
+            .pre_mutation_permit(peer.peer(), &FixedHostProbe(peer.fingerprint))
+            .is_err()
+    );
     trust
         .approve(peer.peer(), &first_use, HostTrustMode::Interactive)
         .expect("explicit host approval should succeed");
     trust
         .pre_mutation_permit(peer.peer(), &FixedHostProbe(peer.fingerprint))
         .expect("approved fingerprint should permit the run");
-    assert!(trust
-        .pre_mutation_permit(peer.peer(), &FixedHostProbe(SshHostFingerprint::sha256([8; 32])))
-        .is_err());
+    assert!(
+        trust
+            .pre_mutation_permit(
+                peer.peer(),
+                &FixedHostProbe(SshHostFingerprint::sha256([8; 32]))
+            )
+            .is_err()
+    );
 
     let plan = FreshAnalysis::analyze(&local_plan(
         &local_source,
@@ -776,24 +798,34 @@ fn disposable_ssh_peer_exercises_push_pull_strict_identity_and_hostile_paths() {
         .action_for(&relative)
         .expect("hostile path should be included in the plan")
         .clone();
-    let push_spec = ProcessSpecification::from_profile(&ssh_profile(local_source.as_path(), peer.peer(), false))
-        .expect("push SSH specification should be valid");
+    let push_spec = ProcessSpecification::from_profile(&ssh_profile(
+        local_source.as_path(),
+        peer.peer(),
+        false,
+    ))
+    .expect("push SSH specification should be valid");
     let remote_destination = peer.remote_root.join(&relative);
     let remote_staging = peer.remote_root.join(".syncplus-e2e-staging");
     let push_invocation = push_spec
         .ssh_item_invocation_to(&action, &remote_staging)
         .expect("push invocation should use the typed SSH path boundary");
     assert!(push_invocation.preview().contains("\\n"));
-    assert!(push_invocation
-        .arguments()
-        .iter()
-        .filter_map(|argument| argument.to_str())
-        .any(|argument| argument.contains("$(touch pwned)")));
-    assert_success(peer.run_rsync(&push_invocation).expect("push should run"), "SSH push");
+    assert!(
+        push_invocation
+            .arguments()
+            .iter()
+            .filter_map(|argument| argument.to_str())
+            .any(|argument| argument.contains("$(touch pwned)"))
+    );
+    assert_success(
+        peer.run_rsync(&push_invocation).expect("push should run"),
+        "SSH push",
+    );
     peer.install_remote(&remote_staging, &remote_destination)
         .expect("remote staging install should succeed");
     assert_eq!(
-        peer.remote_sha256(&remote_destination).expect("remote digest"),
+        peer.remote_sha256(&remote_destination)
+            .expect("remote digest"),
         *ContentProof::from_path(&source_path)
             .expect("source digest")
             .sha256()
@@ -821,7 +853,10 @@ fn disposable_ssh_peer_exercises_push_pull_strict_identity_and_hostile_paths() {
     let pull_invocation = pull_spec
         .ssh_item_invocation_to(&pull_action, &local_staging)
         .expect("pull invocation should use the typed SSH path boundary");
-    assert_success(peer.run_rsync(&pull_invocation).expect("pull should run"), "SSH pull");
+    assert_success(
+        peer.run_rsync(&pull_invocation).expect("pull should run"),
+        "SSH pull",
+    );
     let pulled_path = local_destination.join(&relative);
     fs::rename(&local_staging, &pulled_path).expect("pull staging install should succeed");
     assert_eq!(fs::read(&pulled_path).expect("pulled file"), content);

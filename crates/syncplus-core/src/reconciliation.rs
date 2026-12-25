@@ -50,13 +50,25 @@ impl ReconciliationReason {
 impl fmt::Display for ReconciliationReason {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Unexplained => formatter.write_str("the item remains without an approved explanation"),
-            Self::Excluded => formatter.write_str("the item is outside the approved synchronization scope"),
-            Self::NewlyAppeared => formatter.write_str("the item appeared after the Source Inventory was frozen"),
-            Self::Changed => formatter.write_str("the item changed after the Source Inventory was frozen"),
+            Self::Unexplained => {
+                formatter.write_str("the item remains without an approved explanation")
+            }
+            Self::Excluded => {
+                formatter.write_str("the item is outside the approved synchronization scope")
+            }
+            Self::NewlyAppeared => {
+                formatter.write_str("the item appeared after the Source Inventory was frozen")
+            }
+            Self::Changed => {
+                formatter.write_str("the item changed after the Source Inventory was frozen")
+            }
             Self::Failed(reason) => write!(formatter, "the action failed: {reason}"),
-            Self::Unavailable => formatter.write_str("the peer or item was unavailable for verification"),
-            Self::Unverifiable => formatter.write_str("the required destination or removal proof is unavailable"),
+            Self::Unavailable => {
+                formatter.write_str("the peer or item was unavailable for verification")
+            }
+            Self::Unverifiable => {
+                formatter.write_str("the required destination or removal proof is unavailable")
+            }
         }
     }
 }
@@ -221,7 +233,11 @@ impl SourceInventorySnapshot {
         Self {
             peer_name: inventory.peer_name().to_owned(),
             root: inventory.root().to_path_buf(),
-            items: inventory.items().iter().map(InventorySnapshotItem::from_item).collect(),
+            items: inventory
+                .items()
+                .iter()
+                .map(InventorySnapshotItem::from_item)
+                .collect(),
         }
     }
 
@@ -275,19 +291,33 @@ impl CompletionReconciliation {
         for expected in inventory.items() {
             expected_paths.insert(expected.relative_path().to_path_buf());
             if expected.outcome() == AnalysisOutcome::Excluded {
-                push_unique(&mut findings, expected.relative_path().to_path_buf(), ReconciliationReason::Excluded);
+                push_unique(
+                    &mut findings,
+                    expected.relative_path().to_path_buf(),
+                    ReconciliationReason::Excluded,
+                );
                 continue;
             }
             if expected.outcome() == AnalysisOutcome::Unsupported {
-                push_unique(&mut findings, expected.relative_path().to_path_buf(), ReconciliationReason::Unverifiable);
+                push_unique(
+                    &mut findings,
+                    expected.relative_path().to_path_buf(),
+                    ReconciliationReason::Unverifiable,
+                );
                 continue;
             }
 
             let current_source = current.source_inventory().item(expected.relative_path());
-            let current_destination = current.destination_inventory().item(expected.relative_path());
+            let current_destination = current
+                .destination_inventory()
+                .item(expected.relative_path());
             if let Some(source) = current_source {
                 if !source_matches_snapshot(profile, expected, source) {
-                    push_unique(&mut findings, expected.relative_path().to_path_buf(), ReconciliationReason::Changed);
+                    push_unique(
+                        &mut findings,
+                        expected.relative_path().to_path_buf(),
+                        ReconciliationReason::Changed,
+                    );
                     continue;
                 }
             }
@@ -297,12 +327,17 @@ impl CompletionReconciliation {
                 .filter(|entry| entry.relative_path() == expected.relative_path())
                 .collect();
             if let Some(reason) = journal_reason(&path_journal) {
-                push_unique(&mut findings, expected.relative_path().to_path_buf(), reason);
+                push_unique(
+                    &mut findings,
+                    expected.relative_path().to_path_buf(),
+                    reason,
+                );
                 continue;
             }
 
-            let destination_verified = current_destination
-                .is_some_and(|destination| destination_matches_source(profile, expected, destination));
+            let destination_verified = current_destination.is_some_and(|destination| {
+                destination_matches_source(profile, expected, destination)
+            });
             let removal_verified = path_journal.iter().any(|entry| {
                 entry.operation() == PlanActionKind::RemoveSourceAfterVerification
                     && matches!(entry.outcome(), ActionOutcome::Completed)
@@ -357,7 +392,11 @@ impl CompletionReconciliation {
             } else {
                 ReconciliationReason::NewlyAppeared
             };
-            push_unique(&mut findings, current_item.relative_path().to_path_buf(), reason);
+            push_unique(
+                &mut findings,
+                current_item.relative_path().to_path_buf(),
+                reason,
+            );
         }
 
         if profile.options().destination_cleanup {
@@ -381,7 +420,11 @@ impl CompletionReconciliation {
                 } else {
                     journal_reason(&path_journal).unwrap_or(ReconciliationReason::Unexplained)
                 };
-                push_unique(&mut findings, current_item.relative_path().to_path_buf(), reason);
+                push_unique(
+                    &mut findings,
+                    current_item.relative_path().to_path_buf(),
+                    reason,
+                );
             }
         }
 
@@ -518,10 +561,8 @@ impl CompletionReconciliation {
                 continue;
             }
 
-            if peer_a_expected
-                .is_some_and(|item| item.outcome() == AnalysisOutcome::Excluded)
-                || peer_b_expected
-                    .is_some_and(|item| item.outcome() == AnalysisOutcome::Excluded)
+            if peer_a_expected.is_some_and(|item| item.outcome() == AnalysisOutcome::Excluded)
+                || peer_b_expected.is_some_and(|item| item.outcome() == AnalysisOutcome::Excluded)
             {
                 push_unique(
                     &mut findings,
@@ -530,8 +571,7 @@ impl CompletionReconciliation {
                 );
                 continue;
             }
-            if peer_a_expected
-                .is_some_and(|item| item.outcome() == AnalysisOutcome::Unsupported)
+            if peer_a_expected.is_some_and(|item| item.outcome() == AnalysisOutcome::Unsupported)
                 || peer_b_expected
                     .is_some_and(|item| item.outcome() == AnalysisOutcome::Unsupported)
             {
@@ -554,14 +594,11 @@ impl CompletionReconciliation {
 
             match (peer_a_expected, peer_b_expected) {
                 (Some(peer_a_expected), Some(peer_b_expected)) => {
-                    let stable = peer_a_current
-                        .is_some_and(|current| {
-                            mirror_item_matches(profile, peer_a_expected, current)
-                        })
-                        && peer_b_current
-                            .is_some_and(|current| {
-                                mirror_item_matches(profile, peer_b_expected, current)
-                            });
+                    let stable = peer_a_current.is_some_and(|current| {
+                        mirror_item_matches(profile, peer_a_expected, current)
+                    }) && peer_b_current.is_some_and(|current| {
+                        mirror_item_matches(profile, peer_b_expected, current)
+                    });
                     if !stable
                         || !snapshot_items_match(
                             profile.options().metadata,
@@ -577,12 +614,12 @@ impl CompletionReconciliation {
                     }
                 }
                 (Some(peer_a_expected), None) => {
-                    let source_stable = peer_a_current
-                        .is_some_and(|current| {
-                            mirror_item_matches(profile, peer_a_expected, current)
-                        });
-                    let destination_verified = peer_b_current
-                        .is_some_and(|current| destination_matches_source(profile, peer_a_expected, current));
+                    let source_stable = peer_a_current.is_some_and(|current| {
+                        mirror_item_matches(profile, peer_a_expected, current)
+                    });
+                    let destination_verified = peer_b_current.is_some_and(|current| {
+                        destination_matches_source(profile, peer_a_expected, current)
+                    });
                     if !source_stable || !destination_verified {
                         push_unique(
                             &mut findings,
@@ -592,12 +629,12 @@ impl CompletionReconciliation {
                     }
                 }
                 (None, Some(peer_b_expected)) => {
-                    let source_stable = peer_b_current
-                        .is_some_and(|current| {
-                            mirror_item_matches(profile, peer_b_expected, current)
-                        });
-                    let destination_verified = peer_a_current
-                        .is_some_and(|current| destination_matches_source(profile, peer_b_expected, current));
+                    let source_stable = peer_b_current.is_some_and(|current| {
+                        mirror_item_matches(profile, peer_b_expected, current)
+                    });
+                    let destination_verified = peer_a_current.is_some_and(|current| {
+                        destination_matches_source(profile, peer_b_expected, current)
+                    });
                     if !source_stable || !destination_verified {
                         push_unique(
                             &mut findings,
@@ -624,7 +661,11 @@ impl CompletionReconciliation {
             } else {
                 ReconciliationReason::NewlyAppeared
             };
-            push_unique(&mut findings, current_item.relative_path().to_path_buf(), reason);
+            push_unique(
+                &mut findings,
+                current_item.relative_path().to_path_buf(),
+                reason,
+            );
         }
 
         Self {
@@ -640,9 +681,13 @@ impl CompletionReconciliation {
         error: &AnalysisError,
     ) -> Self {
         let mut findings = Vec::new();
-        let affected_path = analysis_error_path(profile, error)
-            .unwrap_or_else(|| inventory.root().to_path_buf());
-        push_unique(&mut findings, affected_path, ReconciliationReason::Unavailable);
+        let affected_path =
+            analysis_error_path(profile, error).unwrap_or_else(|| inventory.root().to_path_buf());
+        push_unique(
+            &mut findings,
+            affected_path,
+            ReconciliationReason::Unavailable,
+        );
         for entry in journal {
             if let Some(reason) = journal_reason(std::slice::from_ref(&entry)) {
                 push_unique(&mut findings, entry.relative_path().to_path_buf(), reason);
@@ -727,7 +772,10 @@ fn snapshot_items_match(
     MirrorEquality::new(metadata).equal(left, right)
 }
 
-fn removal_evidence_matches(expected: &InventorySnapshotItem, evidence: &crate::RecoveryEvidence) -> bool {
+fn removal_evidence_matches(
+    expected: &InventorySnapshotItem,
+    evidence: &crate::RecoveryEvidence,
+) -> bool {
     evidence.destination_present()
         && evidence.destination_size() == Some(expected.size())
         && expected
@@ -742,11 +790,13 @@ fn journal_reason(entries: &[&ActionJournalEntry]) -> Option<ReconciliationReaso
         } else {
             ReconciliationReason::Failed(*reason)
         }),
-        ActionOutcome::Unresolved(reason) => Some(if *reason == ActionReason::DestinationUnavailable {
+        ActionOutcome::Unresolved(reason) => {
+            Some(if *reason == ActionReason::DestinationUnavailable {
                 ReconciliationReason::Unavailable
             } else {
                 ReconciliationReason::Failed(*reason)
-            }),
+            })
+        }
         ActionOutcome::RecoveryReview(_) => Some(ReconciliationReason::Unverifiable),
         ActionOutcome::Cancelled
         | ActionOutcome::Interrupted
@@ -756,7 +806,11 @@ fn journal_reason(entries: &[&ActionJournalEntry]) -> Option<ReconciliationReaso
     })
 }
 
-fn push_unique(findings: &mut Vec<ReconciliationFinding>, path: PathBuf, reason: ReconciliationReason) {
+fn push_unique(
+    findings: &mut Vec<ReconciliationFinding>,
+    path: PathBuf,
+    reason: ReconciliationReason,
+) {
     if !findings
         .iter()
         .any(|finding| finding.relative_path == path && finding.reason == reason)
@@ -787,7 +841,9 @@ fn analysis_error_path(profile: &SyncProfile, error: &AnalysisError) -> Option<P
         | AnalysisError::UnsupportedRemotePeer { .. }
         | AnalysisError::Plan(_)
         | AnalysisError::ProfileChanged
-        | AnalysisError::StaleAnalysis { .. } => Some(selected_destination_root(profile).to_path_buf()),
+        | AnalysisError::StaleAnalysis { .. } => {
+            Some(selected_destination_root(profile).to_path_buf())
+        }
     }
 }
 
@@ -817,9 +873,7 @@ mod tests {
     };
 
     use super::*;
-    use crate::{
-        DeletionMethod, FreshAnalysis, OneWaySource, Peer, SyncOptions, SyncProfile,
-    };
+    use crate::{DeletionMethod, FreshAnalysis, OneWaySource, Peer, SyncOptions, SyncProfile};
 
     static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(1);
 
@@ -835,8 +889,7 @@ mod tests {
                 NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed)
             ));
             fs::create_dir_all(root.join("source")).expect("source should be creatable");
-            fs::create_dir_all(root.join("destination"))
-                .expect("destination should be creatable");
+            fs::create_dir_all(root.join("destination")).expect("destination should be creatable");
             Self { root }
         }
 
@@ -971,13 +1024,8 @@ mod tests {
             .expect("destination timestamp should be set");
         let current = FreshAnalysis::analyze(&profile).expect("current analysis");
 
-        let result = CompletionReconciliation::reconcile_mirror(
-            &profile,
-            &peer_a,
-            &peer_b,
-            &current,
-            &[],
-        );
+        let result =
+            CompletionReconciliation::reconcile_mirror(&profile, &peer_a, &peer_b, &current, &[]);
 
         assert!(result.requires_review());
         assert!(result.findings().iter().any(|finding| {

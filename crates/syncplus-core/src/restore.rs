@@ -356,11 +356,8 @@ impl RecoveryProvenance {
             .get("removed_at_unix_nanos")
             .and_then(|value| value.parse::<i64>().ok())
             .ok_or_else(|| RestoreError::SidecarInvalid("removal time is invalid".into()))?;
-        let recovery_method = decode_deletion_method(required(
-            &values,
-            "recovery_method",
-            "recovery method",
-        )?)?;
+        let recovery_method =
+            decode_deletion_method(required(&values, "recovery_method", "recovery method")?)?;
         let verification_state = decode_verification_state(required(
             &values,
             "verification_state",
@@ -426,7 +423,10 @@ impl RecoveryProvenance {
             .source_identity
             .map(|identity| format!("{}:{}", identity.device(), identity.inode()))
             .unwrap_or_default();
-        let action_id = self.action_id.map(|value| value.to_string()).unwrap_or_default();
+        let action_id = self
+            .action_id
+            .map(|value| value.to_string())
+            .unwrap_or_default();
         let symlink_target = self
             .symlink_target
             .as_deref()
@@ -466,7 +466,9 @@ impl std::fmt::Display for RestoreError {
                 write!(formatter, "restore refused at {path:?}: {reason}")
             }
             Self::Io(reason) => write!(formatter, "restore filesystem error: {reason}"),
-            Self::Verification(reason) => write!(formatter, "restore verification failed: {reason}"),
+            Self::Verification(reason) => {
+                write!(formatter, "restore verification failed: {reason}")
+            }
             Self::Cancelled => formatter.write_str("restore cancelled"),
         }
     }
@@ -540,7 +542,8 @@ impl CollisionSafeRestore {
         }
         let destination = provenance.destination()?;
         let recovered_meta = fs::symlink_metadata(recovered).map_err(io_error)?;
-        if provenance.item_type() != ItemType::RegularFile || !recovered_meta.file_type().is_file() {
+        if provenance.item_type() != ItemType::RegularFile || !recovered_meta.file_type().is_file()
+        {
             return Err(RestoreError::Verification(
                 "only regular-file restore is supported and the recovered item type must match provenance"
                     .into(),
@@ -590,7 +593,10 @@ impl CollisionSafeRestore {
         let name = destination
             .file_name()
             .ok_or_else(|| RestoreError::InvalidProvenance("destination has no name".into()))?;
-        let temporary = parent.join(format!(".syncplus-restore-{}", encode_path(Path::new(name.to_string_lossy().as_ref()))));
+        let temporary = parent.join(format!(
+            ".syncplus-restore-{}",
+            encode_path(Path::new(name.to_string_lossy().as_ref()))
+        ));
         if fs::symlink_metadata(&temporary).is_ok() {
             return Err(RestoreError::Collision(
                 temporary,
@@ -677,9 +683,9 @@ fn ensure_parent_within_root(
     let root = fs::canonicalize(provenance.original_root()).map_err(io_error)?;
     let mut existing = parent;
     while !existing.exists() {
-        existing = existing
-            .parent()
-            .ok_or_else(|| RestoreError::InvalidProvenance("destination parent is unavailable".into()))?;
+        existing = existing.parent().ok_or_else(|| {
+            RestoreError::InvalidProvenance("destination parent is unavailable".into())
+        })?;
     }
     let canonical = fs::canonicalize(existing).map_err(io_error)?;
     if !canonical.starts_with(&root) {
@@ -728,7 +734,11 @@ fn validate_original_root(path: &Path) -> Result<(), RestoreError> {
 }
 
 fn validate_peer(peer: &str) -> Result<(), RestoreError> {
-    if peer.trim().is_empty() || peer.chars().any(|character| character == '\n' || character == '\r') {
+    if peer.trim().is_empty()
+        || peer
+            .chars()
+            .any(|character| character == '\n' || character == '\r')
+    {
         return Err(RestoreError::InvalidProvenance(
             "recovery peer is missing or malformed".into(),
         ));
@@ -779,8 +789,9 @@ fn decode_bytes(value: &str) -> Result<Vec<u8>, RestoreError> {
         .as_bytes()
         .chunks_exact(2)
         .map(|chunk| {
-            u8::from_str_radix(std::str::from_utf8(chunk).unwrap_or_default(), 16)
-                .map_err(|_| RestoreError::SidecarInvalid("encoded sidecar value is invalid".into()))
+            u8::from_str_radix(std::str::from_utf8(chunk).unwrap_or_default(), 16).map_err(|_| {
+                RestoreError::SidecarInvalid("encoded sidecar value is invalid".into())
+            })
         })
         .collect()
 }
@@ -790,9 +801,8 @@ fn encode_string(value: &str) -> String {
 }
 
 fn decode_string(value: &str) -> Result<String, RestoreError> {
-    String::from_utf8(decode_bytes(value)?).map_err(|_| {
-        RestoreError::SidecarInvalid("peer is not valid UTF-8".into())
-    })
+    String::from_utf8(decode_bytes(value)?)
+        .map_err(|_| RestoreError::SidecarInvalid("peer is not valid UTF-8".into()))
 }
 
 fn encode_path(path: &Path) -> String {
@@ -835,7 +845,9 @@ fn decode_deletion_method(value: &str) -> Result<DeletionMethod, RestoreError> {
     match value {
         "trash" => Ok(DeletionMethod::Trash),
         "permanent_removal" => Ok(DeletionMethod::PermanentRemoval),
-        _ => Err(RestoreError::SidecarInvalid("recovery method is invalid".into())),
+        _ => Err(RestoreError::SidecarInvalid(
+            "recovery method is invalid".into(),
+        )),
     }
 }
 
@@ -852,7 +864,9 @@ fn decode_verification_state(value: &str) -> Result<RecoveryVerificationState, R
         "verified" => Ok(RecoveryVerificationState::Verified),
         "review_required" => Ok(RecoveryVerificationState::ReviewRequired),
         "unverified" => Ok(RecoveryVerificationState::Unverified),
-        _ => Err(RestoreError::SidecarInvalid("verification state is invalid".into())),
+        _ => Err(RestoreError::SidecarInvalid(
+            "verification state is invalid".into(),
+        )),
     }
 }
 
@@ -865,7 +879,9 @@ fn parse_content(value: &str) -> Result<ContentProof, RestoreError> {
         .map_err(|_| RestoreError::SidecarInvalid("content size is invalid".into()))?;
     let bytes = hash.as_bytes();
     if bytes.len() != 64 {
-        return Err(RestoreError::SidecarInvalid("content digest is invalid".into()));
+        return Err(RestoreError::SidecarInvalid(
+            "content digest is invalid".into(),
+        ));
     }
     let mut digest = [0u8; 32];
     for (index, chunk) in bytes.chunks_exact(2).enumerate() {

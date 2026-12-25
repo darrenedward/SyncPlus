@@ -1,8 +1,8 @@
+use crate::replacement::perform_verified_replacement_with_cancel_and_metadata_and_partial;
 use crate::{
     OneWayPlan, PlanAction, PlanActionKind, PlanError, ProcessError, ProcessSpecError,
     ProcessSupervisor, ReplacementError, VerifiedReplacement,
 };
-use crate::replacement::perform_verified_replacement_with_cancel_and_metadata_and_partial;
 use std::fs;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -115,12 +115,7 @@ impl ControlledTransfer {
     where
         F: Fn() -> bool,
     {
-        self.execute_with_progress_and_policy(
-            plan,
-            action,
-            should_cancel,
-            |_| {},
-        )
+        self.execute_with_progress_and_policy(plan, action, should_cancel, |_| {})
     }
 
     pub(crate) fn execute_with_progress_and_policy<F, P>(
@@ -139,9 +134,11 @@ impl ControlledTransfer {
             .actions()
             .iter()
             .find(|candidate| *candidate == action)
-            .ok_or_else(|| TransferError::InvalidPlan(PlanError::ActionNotInPlan {
-                path: action.relative_path().to_path_buf(),
-            }))?;
+            .ok_or_else(|| {
+                TransferError::InvalidPlan(PlanError::ActionNotInPlan {
+                    path: action.relative_path().to_path_buf(),
+                })
+            })?;
         if !matches!(
             action.kind(),
             PlanActionKind::CopyToDestination | PlanActionKind::OverwriteDestination
@@ -175,9 +172,11 @@ impl ControlledTransfer {
             .actions()
             .iter()
             .find(|candidate| *candidate == action)
-            .ok_or_else(|| TransferError::InvalidPlan(PlanError::ActionNotInPlan {
-                path: action.relative_path().to_path_buf(),
-            }))?;
+            .ok_or_else(|| {
+                TransferError::InvalidPlan(PlanError::ActionNotInPlan {
+                    path: action.relative_path().to_path_buf(),
+                })
+            })?;
         if action.kind() != PlanActionKind::RemoveSourceAfterVerification {
             return Err(TransferError::InvalidPlan(PlanError::ActionNotAllowed {
                 kind: action.kind(),
@@ -224,10 +223,7 @@ impl ControlledTransfer {
                         .map_err(|error| ReplacementError::Io(error.to_string()))?;
                     if let Ok(destination_metadata) = fs::symlink_metadata(&destination) {
                         if destination_metadata.file_type().is_dir() {
-                            preserve_existing_directory(
-                                &destination,
-                                temporary,
-                            )?;
+                            preserve_existing_directory(&destination, temporary)?;
                         }
                     }
                     #[cfg(unix)]

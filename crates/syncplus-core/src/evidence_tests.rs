@@ -1,15 +1,16 @@
-use std::{fs, path::PathBuf, time::Duration};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::{fs, path::PathBuf, time::Duration};
 
-use rusqlite::{params, Connection};
+use rusqlite::{Connection, params};
 
 use crate::{
-    ActionOutcome, ActionReason, AuthorizationSnapshot, DeletionMethod, FileIdentity, ItemType,
-    JournalEvent, OneWaySource, Peer, PeerSide, PlanActionKind, PlanRecord, PreActionState, RecoveryEvidence,
-    PartialTransferPolicy, RecoveryResolution, RetryPolicy, RunEvidenceStore, RunExecutionResult,
-    RunId, RunLifecycle, RunReport, RunReportStatus, RunSnapshot, SyncOptions, SyncProfile, SyncRun,
-    ConflictResolution, MetadataRequirements, MirrorResolutionOutcome, MirrorResolutionReportItem,
-    MirrorResolutionReviewState, ResolutionOperation, SpecialistMetadataRequirements, SyncMode,
+    ActionOutcome, ActionReason, AuthorizationSnapshot, ConflictResolution, DeletionMethod,
+    FileIdentity, ItemType, JournalEvent, MetadataRequirements, MirrorResolutionOutcome,
+    MirrorResolutionReportItem, MirrorResolutionReviewState, OneWaySource, PartialTransferPolicy,
+    Peer, PeerSide, PlanActionKind, PlanRecord, PreActionState, RecoveryEvidence,
+    RecoveryResolution, ResolutionOperation, RetryPolicy, RunEvidenceStore, RunExecutionResult,
+    RunId, RunLifecycle, RunReport, RunReportStatus, RunSnapshot, SpecialistMetadataRequirements,
+    SyncMode, SyncOptions, SyncProfile, SyncRun,
 };
 
 fn profile() -> SyncProfile {
@@ -100,14 +101,17 @@ fn persisted_snapshot_round_trips_all_named_metadata_requirements_after_restart(
         metadata,
         ..SyncOptions::default()
     });
-    let original = RunSnapshot::from_profile(RunId::new(2), &profile, AuthorizationSnapshot::default())
-        .expect("profile should produce a snapshot");
+    let original =
+        RunSnapshot::from_profile(RunId::new(2), &profile, AuthorizationSnapshot::default())
+            .expect("profile should produce a snapshot");
     let mut store = RunEvidenceStore::open(path.path()).expect("open evidence store");
     store.begin_run(&original).expect("persist snapshot");
     drop(store);
 
     let reopened = RunEvidenceStore::open(path.path()).expect("reopen evidence store");
-    let restored = reopened.load_snapshot(RunId::new(2)).expect("load snapshot");
+    let restored = reopened
+        .load_snapshot(RunId::new(2))
+        .expect("load snapshot");
     assert_eq!(restored.profile().options().metadata, metadata);
 }
 
@@ -130,7 +134,9 @@ fn active_sync_run_owns_validated_options_and_authorizations_from_start() {
     .expect("valid profile");
     assert_eq!(run.snapshot().validated_options().safe_delete(), true);
     assert_eq!(
-        run.snapshot().authorizations().allow_unattended_destructive(),
+        run.snapshot()
+            .authorizations()
+            .allow_unattended_destructive(),
         true
     );
     assert_eq!(run.snapshot().profile(), &profile);
@@ -142,12 +148,10 @@ fn interrupted_action_is_durable_and_remains_open_for_resume() {
     let run_id = RunId::new(14);
     let mut store = RunEvidenceStore::open(path.path()).expect("open evidence store");
     store
-        .begin_run(&RunSnapshot::from_profile(
-            run_id,
-            &profile(),
-            AuthorizationSnapshot::default(),
+        .begin_run(
+            &RunSnapshot::from_profile(run_id, &profile(), AuthorizationSnapshot::default())
+                .expect("snapshot"),
         )
-        .expect("snapshot"))
         .expect("persist snapshot");
     store
         .append_event(run_id, JournalEvent::Planned { action: action(1) })
@@ -170,7 +174,9 @@ fn interrupted_action_is_durable_and_remains_open_for_resume() {
 
     drop(store);
     let reopened = RunEvidenceStore::open(path.path()).expect("reopen evidence store");
-    let report = reopened.load_report(run_id).expect("load interrupted report");
+    let report = reopened
+        .load_report(run_id)
+        .expect("load interrupted report");
     assert_eq!(report.status(), RunReportStatus::Interrupted);
     assert_eq!(report.execution_result(), RunExecutionResult::Interrupted);
     assert_eq!(report.items()[0].progress_bytes(), 21);
@@ -196,24 +202,24 @@ fn retry_and_partial_policies_are_frozen_in_the_run_snapshot() {
         Peer::new("destination", PathBuf::from("/destination")),
     )
     .with_options(options);
-    let snapshot = RunSnapshot::from_profile(
-        RunId::new(15),
-        &original,
-        AuthorizationSnapshot::default(),
-    )
-    .expect("policy profile should be valid");
+    let snapshot =
+        RunSnapshot::from_profile(RunId::new(15), &original, AuthorizationSnapshot::default())
+            .expect("policy profile should be valid");
     let mut store = RunEvidenceStore::open(path.path()).expect("open evidence store");
     store.begin_run(&snapshot).expect("persist snapshot");
 
-    let restored = store.load_snapshot(RunId::new(15)).expect("restore snapshot");
+    let restored = store
+        .load_snapshot(RunId::new(15))
+        .expect("restore snapshot");
     assert_eq!(restored, snapshot);
     assert_eq!(
-        restored
-            .validated_options()
-            .partial_transfer_policy(),
+        restored.validated_options().partial_transfer_policy(),
         PartialTransferPolicy::KeepPartialForResume
     );
-    assert_eq!(restored.validated_options().retry_policy(), options.retry_policy);
+    assert_eq!(
+        restored.validated_options().retry_policy(),
+        options.retry_policy
+    );
     assert_eq!(
         restored
             .validated_options()
@@ -283,12 +289,14 @@ fn simulated_crash_after_each_boundary_keeps_the_last_durable_journal_state() {
         let run_id = RunId::new(20 + index as u64);
         let mut store = RunEvidenceStore::open(path.path()).expect("open evidence store");
         store
-            .begin_run(&RunSnapshot::from_profile(
-                run_id,
-                &profile(),
-                AuthorizationSnapshot::new(false, false),
+            .begin_run(
+                &RunSnapshot::from_profile(
+                    run_id,
+                    &profile(),
+                    AuthorizationSnapshot::new(false, false),
+                )
+                .expect("create snapshot"),
             )
-            .expect("create snapshot"))
             .expect("persist snapshot");
         for event in [
             JournalEvent::Planned { action: action(1) },
@@ -305,16 +313,17 @@ fn simulated_crash_after_each_boundary_keeps_the_last_durable_journal_state() {
         .into_iter()
         .take(index + 1)
         {
-            store
-                .append_event(run_id, event)
-                .expect("persist boundary");
+            store.append_event(run_id, event).expect("persist boundary");
         }
         drop(store);
 
         let reopened = RunEvidenceStore::open(path.path()).expect("reopen evidence store");
         let journal = reopened.load_journal(run_id).expect("load journal");
         assert_eq!(journal.len(), 1);
-        assert_eq!(journal[0].progress_bytes().len(), if index >= 2 { 1 } else { 0 });
+        assert_eq!(
+            journal[0].progress_bytes().len(),
+            if index >= 2 { 1 } else { 0 }
+        );
         if index == 3 {
             assert!(matches!(journal[0].outcome(), ActionOutcome::Unresolved(_)));
         }
@@ -348,7 +357,12 @@ fn report_distinguishes_every_required_item_outcome_and_keeps_review_work_visibl
     for (index, event) in terminal_events.into_iter().enumerate() {
         let action_id = index as u64 + 1;
         store
-            .append_event(RunId::new(3), JournalEvent::Planned { action: action(action_id) })
+            .append_event(
+                RunId::new(3),
+                JournalEvent::Planned {
+                    action: action(action_id),
+                },
+            )
             .expect("persist plan");
         store
             .append_event(RunId::new(3), JournalEvent::Started { action_id })
@@ -361,22 +375,28 @@ fn report_distinguishes_every_required_item_outcome_and_keeps_review_work_visibl
     let report = store.load_report(RunId::new(3)).expect("load report");
     assert_eq!(report.status(), RunReportStatus::RecoveryReview);
     assert_eq!(report.items().len(), 6);
-    assert!(report
-        .items()
-        .iter()
-        .any(|item| matches!(item.outcome(), ActionOutcome::Completed)));
-    assert!(report
-        .items()
-        .iter()
-        .any(|item| matches!(item.outcome(), ActionOutcome::Failed(ActionReason::TransferFailed))));
-    assert!(report
-        .items()
-        .iter()
-        .any(|item| matches!(item.outcome(), ActionOutcome::Cancelled)));
-    assert!(report
-        .items()
-        .iter()
-        .any(|item| matches!(item.outcome(), ActionOutcome::Deferred)));
+    assert!(
+        report
+            .items()
+            .iter()
+            .any(|item| matches!(item.outcome(), ActionOutcome::Completed))
+    );
+    assert!(report.items().iter().any(|item| matches!(
+        item.outcome(),
+        ActionOutcome::Failed(ActionReason::TransferFailed)
+    )));
+    assert!(
+        report
+            .items()
+            .iter()
+            .any(|item| matches!(item.outcome(), ActionOutcome::Cancelled))
+    );
+    assert!(
+        report
+            .items()
+            .iter()
+            .any(|item| matches!(item.outcome(), ActionOutcome::Deferred))
+    );
     assert!(report.items().iter().any(|item| matches!(
         item.outcome(),
         ActionOutcome::Unresolved(ActionReason::PermissionDenied)
@@ -430,7 +450,7 @@ fn mirror_resolution_evidence_is_durable_and_blocks_review_clear() {
                     ResolutionOperation::CopyWholeFile,
                     Some(PeerSide::PeerA),
                     Some(PeerSide::PeerB),
-                MirrorResolutionOutcome::Failed(ActionReason::VerificationMismatch),
+                    MirrorResolutionOutcome::Failed(ActionReason::VerificationMismatch),
                     MirrorResolutionReviewState::Settled,
                 ),
                 MirrorResolutionReportItem::new(
@@ -524,7 +544,9 @@ fn recovery_review_can_only_be_cleared_after_explicit_reinspection_resolution() 
     store
         .mark_review_cleared(RunId::new(7))
         .expect("explicit completion acknowledgement");
-    let cleared = store.load_report(RunId::new(7)).expect("load cleared report");
+    let cleared = store
+        .load_report(RunId::new(7))
+        .expect("load cleared report");
     assert_eq!(cleared.status(), RunReportStatus::ReviewCleared);
     assert_eq!(cleared.lifecycle(), RunLifecycle::ReviewCleared);
     assert!(!cleared.can_mark_review_cleared());
@@ -583,7 +605,10 @@ fn run_report_metadata_actions_are_status_guarded_and_filesystem_neutral() {
         .expect("unresolved outcome");
 
     let reports = store.list_run_reports().expect("list reports");
-    assert_eq!(reports.iter().map(RunReport::run_id).collect::<Vec<_>>(), vec![unresolved_run, completed_run]);
+    assert_eq!(
+        reports.iter().map(RunReport::run_id).collect::<Vec<_>>(),
+        vec![unresolved_run, completed_run]
+    );
     assert!(matches!(
         store
             .remove_completed_report(unresolved_run)
@@ -613,7 +638,12 @@ fn run_report_metadata_actions_are_status_guarded_and_filesystem_neutral() {
     store
         .discard_unresolved_run(unresolved_run)
         .expect("discard unresolved metadata");
-    assert!(store.list_run_reports().expect("list after discard").is_empty());
+    assert!(
+        store
+            .list_run_reports()
+            .expect("list after discard")
+            .is_empty()
+    );
     let _ = fs::remove_dir_all(source);
     let _ = fs::remove_dir_all(destination);
 }
@@ -627,10 +657,7 @@ fn report_retention_survives_restart_and_protects_unresolved_outcomes() {
         .begin_run(&snapshot(completed_run.value()))
         .expect("completed snapshot");
     store
-        .append_event(
-            completed_run,
-            JournalEvent::Planned { action: action(1) },
-        )
+        .append_event(completed_run, JournalEvent::Planned { action: action(1) })
         .expect("completed plan");
     store
         .append_event(completed_run, JournalEvent::Started { action_id: 1 })
@@ -639,27 +666,37 @@ fn report_retention_survives_restart_and_protects_unresolved_outcomes() {
         .append_event(completed_run, JournalEvent::Completed { action_id: 1 })
         .expect("completed outcome");
     let statuses = [
-        (40, JournalEvent::Failed {
-            action_id: 1,
-            reason: ActionReason::TransferFailed,
-        }),
+        (
+            40,
+            JournalEvent::Failed {
+                action_id: 1,
+                reason: ActionReason::TransferFailed,
+            },
+        ),
         (41, JournalEvent::Cancelled { action_id: 1 }),
         (42, JournalEvent::Interrupted { action_id: 1 }),
-        (43, JournalEvent::Unresolved {
-            action_id: 1,
-            reason: ActionReason::PermissionDenied,
-        }),
+        (
+            43,
+            JournalEvent::Unresolved {
+                action_id: 1,
+                reason: ActionReason::PermissionDenied,
+            },
+        ),
     ];
     for (run_id, terminal_event) in statuses {
         let run_id = RunId::new(run_id);
-        store.begin_run(&snapshot(run_id.value())).expect("snapshot");
+        store
+            .begin_run(&snapshot(run_id.value()))
+            .expect("snapshot");
         store
             .append_event(run_id, JournalEvent::Planned { action: action(1) })
             .expect("plan");
         store
             .append_event(run_id, JournalEvent::Started { action_id: 1 })
             .expect("start");
-        store.append_event(run_id, terminal_event).expect("terminal event");
+        store
+            .append_event(run_id, terminal_event)
+            .expect("terminal event");
     }
     drop(store);
 
@@ -681,9 +718,8 @@ fn report_retention_survives_restart_and_protects_unresolved_outcomes() {
         if report.run_id() == completed_run {
             continue;
         }
-        assert!(reopened
-            .remove_completed_report(report.run_id())
-            .is_err(),
+        assert!(
+            reopened.remove_completed_report(report.run_id()).is_err(),
             "{} must not use the completed-report action",
             report.run_id().value()
         );
@@ -693,7 +729,12 @@ fn report_retention_survives_restart_and_protects_unresolved_outcomes() {
             .discard_unresolved_run(run_id)
             .expect("explicit unresolved discard");
     }
-    assert!(reopened.list_run_reports().expect("reports after discard").is_empty());
+    assert!(
+        reopened
+            .list_run_reports()
+            .expect("reports after discard")
+            .is_empty()
+    );
 }
 
 #[test]
@@ -701,7 +742,9 @@ fn concurrent_completed_report_removal_has_one_metadata_winner() {
     let path = TestDatabase::new();
     let run_id = RunId::new(44);
     let mut setup = RunEvidenceStore::open(path.path()).expect("open evidence store");
-    setup.begin_run(&snapshot(run_id.value())).expect("snapshot");
+    setup
+        .begin_run(&snapshot(run_id.value()))
+        .expect("snapshot");
     setup
         .append_event(run_id, JournalEvent::Planned { action: action(1) })
         .expect("plan");
@@ -731,7 +774,12 @@ fn concurrent_completed_report_removal_has_one_metadata_winner() {
         .count();
     assert_eq!(successful_removals, 1);
     let reopened = RunEvidenceStore::open(path.path()).expect("reopen evidence store");
-    assert!(reopened.list_run_reports().expect("reports after race").is_empty());
+    assert!(
+        reopened
+            .list_run_reports()
+            .expect("reports after race")
+            .is_empty()
+    );
 }
 
 fn tempfile_dir(label: &str) -> PathBuf {
@@ -786,12 +834,9 @@ fn safe_delete_actions_cannot_settle_through_generic_completed_event() {
         bandwidth_limit_kib_per_second: None,
     });
     let run_id = RunId::new(11);
-    let snapshot = RunSnapshot::from_profile(
-        run_id,
-        &safe_profile,
-        AuthorizationSnapshot::default(),
-    )
-    .expect("safe-delete snapshot");
+    let snapshot =
+        RunSnapshot::from_profile(run_id, &safe_profile, AuthorizationSnapshot::default())
+            .expect("safe-delete snapshot");
     let mut store = RunEvidenceStore::open(path.path()).expect("open evidence store");
     store.begin_run(&snapshot).expect("persist snapshot");
     store
@@ -832,12 +877,9 @@ fn journal_replay_rejects_corrupt_generic_completion_for_safe_delete() {
         bandwidth_limit_kib_per_second: None,
     });
     let run_id = RunId::new(12);
-    let snapshot = RunSnapshot::from_profile(
-        run_id,
-        &safe_profile,
-        AuthorizationSnapshot::default(),
-    )
-    .expect("safe-delete snapshot");
+    let snapshot =
+        RunSnapshot::from_profile(run_id, &safe_profile, AuthorizationSnapshot::default())
+            .expect("safe-delete snapshot");
     {
         let mut store = RunEvidenceStore::open(path.path()).expect("open evidence store");
         store.begin_run(&snapshot).expect("persist snapshot");
@@ -898,12 +940,9 @@ fn journal_replay_rejects_corrupt_recovery_completion_for_safe_delete() {
         bandwidth_limit_kib_per_second: None,
     });
     let run_id = RunId::new(13);
-    let snapshot = RunSnapshot::from_profile(
-        run_id,
-        &safe_profile,
-        AuthorizationSnapshot::default(),
-    )
-    .expect("safe-delete snapshot");
+    let snapshot =
+        RunSnapshot::from_profile(run_id, &safe_profile, AuthorizationSnapshot::default())
+            .expect("safe-delete snapshot");
     {
         let mut store = RunEvidenceStore::open(path.path()).expect("open evidence store");
         store.begin_run(&snapshot).expect("persist snapshot");
@@ -1029,16 +1068,25 @@ fn unresolved_work_survives_restart_and_database_bytes_contain_no_fixture_conten
             .expect("persist unresolved work");
     }
     let bytes = fs::read(path.path()).expect("read database fixture");
-    assert!(!bytes
-        .windows(b"PRIVATE_FILE_CONTENT".len())
-        .any(|window| window == b"PRIVATE_FILE_CONTENT"));
-    assert!(!bytes
-        .windows(b"password=secret".len())
-        .any(|window| window == b"password=secret"));
+    assert!(
+        !bytes
+            .windows(b"PRIVATE_FILE_CONTENT".len())
+            .any(|window| window == b"PRIVATE_FILE_CONTENT")
+    );
+    assert!(
+        !bytes
+            .windows(b"password=secret".len())
+            .any(|window| window == b"password=secret")
+    );
 
     let reopened = RunEvidenceStore::open(path.path()).expect("reopen evidence store");
-    let report = reopened.load_report(RunId::new(8)).expect("load retained report");
-    assert_eq!(report.status(), RunReportStatus::CompletedWithReviewRequired);
+    let report = reopened
+        .load_report(RunId::new(8))
+        .expect("load retained report");
+    assert_eq!(
+        report.status(),
+        RunReportStatus::CompletedWithReviewRequired
+    );
     assert!(matches!(
         report.items()[0].outcome(),
         ActionOutcome::Unresolved(ActionReason::PermissionDenied)
@@ -1057,7 +1105,10 @@ fn snapshot_and_journal_types_cannot_capture_passwords_or_file_contents() {
     let rendered = format!("{snapshot:?}{planned:?}");
     assert!(!rendered.contains("password"));
     assert!(!rendered.contains("PRIVATE_FILE_CONTENT"));
-    assert_eq!(snapshot.authorizations().allow_unattended_destructive(), true);
+    assert_eq!(
+        snapshot.authorizations().allow_unattended_destructive(),
+        true
+    );
 }
 
 struct TestDatabase(PathBuf);

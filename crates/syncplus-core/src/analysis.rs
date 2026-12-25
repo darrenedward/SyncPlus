@@ -407,13 +407,22 @@ impl fmt::Display for PlanError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ActionOutsideApprovedScope { path } => {
-                write!(formatter, "plan action is outside the approved scope: {path:?}")
+                write!(
+                    formatter,
+                    "plan action is outside the approved scope: {path:?}"
+                )
             }
             Self::ActionNotInPlan { path } => {
-                write!(formatter, "plan does not contain the requested action: {path:?}")
+                write!(
+                    formatter,
+                    "plan does not contain the requested action: {path:?}"
+                )
             }
             Self::ActionNotAllowed { kind } => {
-                write!(formatter, "plan action is not allowed by the process specification: {kind:?}")
+                write!(
+                    formatter,
+                    "plan action is not allowed by the process specification: {kind:?}"
+                )
             }
             Self::SummaryMismatch => write!(formatter, "plan summary does not match its actions"),
         }
@@ -569,7 +578,9 @@ pub enum AnalysisError {
 impl fmt::Display for AnalysisError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ProcessSpecification(error) => write!(formatter, "process specification: {error}"),
+            Self::ProcessSpecification(error) => {
+                write!(formatter, "process specification: {error}")
+            }
             Self::UnsupportedRemotePeer { peer } => write!(
                 formatter,
                 "remote peer {peer} cannot be analyzed by the local filesystem workflow yet"
@@ -578,16 +589,28 @@ impl fmt::Display for AnalysisError {
                 write!(formatter, "root for peer {peer} is unavailable: {path:?}")
             }
             Self::RootNotDirectory { peer, path } => {
-                write!(formatter, "root for peer {peer} is not a directory: {path:?}")
+                write!(
+                    formatter,
+                    "root for peer {peer} is not a directory: {path:?}"
+                )
             }
             Self::ReadDirectory { peer, path } => {
-                write!(formatter, "could not read directory for peer {peer}: {path:?}")
+                write!(
+                    formatter,
+                    "could not read directory for peer {peer}: {path:?}"
+                )
             }
             Self::ReadMetadata { peer, path } => {
-                write!(formatter, "could not inspect item for peer {peer}: {path:?}")
+                write!(
+                    formatter,
+                    "could not inspect item for peer {peer}: {path:?}"
+                )
             }
             Self::ReadFileContents { peer, path } => {
-                write!(formatter, "could not compare item contents for peer {peer}: {path:?}")
+                write!(
+                    formatter,
+                    "could not compare item contents for peer {peer}: {path:?}"
+                )
             }
             Self::Plan(error) => write!(formatter, "plan: {error}"),
             Self::ProfileChanged => write!(formatter, "the profile changed after analysis"),
@@ -644,13 +667,15 @@ impl FreshAnalysis {
             selected_peers(profile).0
         };
         let destination = analysis_destination_peer(profile);
-        let exclusions: Vec<String> = specification
-            .exclusions()
-            .map(ToOwned::to_owned)
-            .collect();
+        let exclusions: Vec<String> = specification.exclusions().map(ToOwned::to_owned).collect();
         let source_inventory = collect_inventory(source, &exclusions)?;
         let destination_inventory = collect_inventory(&destination, &exclusions)?;
-        Self::from_inventories(profile, specification, source_inventory, destination_inventory)
+        Self::from_inventories(
+            profile,
+            specification,
+            source_inventory,
+            destination_inventory,
+        )
     }
 
     pub(crate) fn from_inventories(
@@ -664,7 +689,8 @@ impl FreshAnalysis {
             source_inventory.clone(),
             destination_inventory.clone(),
         )?;
-        let revision = AnalysisRevision::from_inventories(&source_inventory, &destination_inventory);
+        let revision =
+            AnalysisRevision::from_inventories(&source_inventory, &destination_inventory);
         Ok(Self {
             profile: profile.clone(),
             specification,
@@ -737,11 +763,11 @@ impl FreshAnalysis {
             if action.operation() != crate::ResolutionOperation::CopyWholeFile {
                 continue;
             }
-            let source_side = action
-                .source_side()
-                .ok_or_else(|| AnalysisError::Plan(PlanError::ActionNotInPlan {
+            let source_side = action.source_side().ok_or_else(|| {
+                AnalysisError::Plan(PlanError::ActionNotInPlan {
                     path: action.relative_path().to_path_buf(),
-                }))?;
+                })
+            })?;
             let inventory = match source_side {
                 PeerSide::PeerA => &self.source_inventory,
                 PeerSide::PeerB => &self.destination_inventory,
@@ -766,7 +792,8 @@ impl FreshAnalysis {
             });
         }
 
-        let approved_scope = mirror_approved_scope(&self.source_inventory, &self.destination_inventory);
+        let approved_scope =
+            mirror_approved_scope(&self.source_inventory, &self.destination_inventory);
         let summary = mirror_summary_for(
             &plan_actions,
             &self.source_inventory,
@@ -931,12 +958,11 @@ fn collect_inventory(
     peer: &crate::Peer,
     exclusions: &[String],
 ) -> Result<SourceInventory, AnalysisError> {
-    let root_metadata = fs::symlink_metadata(peer.root()).map_err(|_| {
-        AnalysisError::RootUnavailable {
+    let root_metadata =
+        fs::symlink_metadata(peer.root()).map_err(|_| AnalysisError::RootUnavailable {
             peer: peer.name().to_owned(),
             path: peer.root().to_path_buf(),
-        }
-    })?;
+        })?;
     if !root_metadata.is_dir() {
         return Err(AnalysisError::RootNotDirectory {
             peer: peer.name().to_owned(),
@@ -1004,12 +1030,11 @@ fn walk_directory(
         }
         let absolute_path = entry.path();
         let relative_path = relative_directory.join(entry.file_name());
-        let metadata = fs::symlink_metadata(&absolute_path).map_err(|_| {
-            AnalysisError::ReadMetadata {
+        let metadata =
+            fs::symlink_metadata(&absolute_path).map_err(|_| AnalysisError::ReadMetadata {
                 peer: peer.name().to_owned(),
                 path: relative_path.clone(),
-            }
-        })?;
+            })?;
         let item_type = item_type(&metadata);
         let excluded = inherited_exclusion
             || exclusions
@@ -1029,15 +1054,14 @@ fn walk_directory(
                 path: relative_path.clone(),
             }
         })?;
-        let content_fingerprint = if outcome == AnalysisOutcome::Included
-            && item_type == ItemType::RegularFile
-        {
-            ContentProof::from_path(&absolute_path)
-                .ok()
-                .map(|proof| *proof.sha256())
-        } else {
-            None
-        };
+        let content_fingerprint =
+            if outcome == AnalysisOutcome::Included && item_type == ItemType::RegularFile {
+                ContentProof::from_path(&absolute_path)
+                    .ok()
+                    .map(|proof| *proof.sha256())
+            } else {
+                None
+            };
 
         items.push(InventoryItem {
             relative_path: relative_path.clone(),
@@ -1126,9 +1150,9 @@ fn matches_exclusion(relative_path: &Path, item_type: ItemType, pattern: &str) -
     }
 
     if directory_pattern {
-        return relative_path.components().any(|component| {
-            wildcard_match(pattern, &component.as_os_str().to_string_lossy())
-        });
+        return relative_path
+            .components()
+            .any(|component| wildcard_match(pattern, &component.as_os_str().to_string_lossy()));
     }
 
     relative_path
@@ -1258,8 +1282,7 @@ fn build_plan(
 
         let transfer_kind = match destination_item {
             None => Some(PlanActionKind::CopyToDestination),
-            Some(destination_item)
-                if !destination_item.is_eligible() => None,
+            Some(destination_item) if !destination_item.is_eligible() => None,
             Some(destination_item)
                 if !same_item_state(
                     source_item,
@@ -1288,7 +1311,10 @@ fn build_plan(
             destination_item.is_none_or(|item| item.is_eligible());
         if specification.options().safe_delete()
             && destination_is_eligible_or_absent
-            && matches!(source_item.item_type, ItemType::RegularFile | ItemType::Symlink)
+            && matches!(
+                source_item.item_type,
+                ItemType::RegularFile | ItemType::Symlink
+            )
         {
             let kind = PlanActionKind::RemoveSourceAfterVerification;
             actions.push(PlanAction {
@@ -1375,7 +1401,6 @@ fn data_size(item: &InventoryItem) -> Option<u64> {
     (item.item_type == ItemType::RegularFile).then_some(item.metadata.size)
 }
 
-
 fn summary_for(actions: &[PlanAction], source: &SourceInventory) -> PlanSummary {
     let mut summary = PlanSummary {
         considered_count: source.items.len(),
@@ -1408,10 +1433,7 @@ fn summary_for(actions: &[PlanAction], source: &SourceInventory) -> PlanSummary 
     summary
 }
 
-fn mirror_approved_scope(
-    peer_a: &SourceInventory,
-    peer_b: &PeerInventory,
-) -> ApprovedSyncScope {
+fn mirror_approved_scope(peer_a: &SourceInventory, peer_b: &PeerInventory) -> ApprovedSyncScope {
     let mut included_paths = BTreeSet::new();
     let mut excluded_paths = BTreeSet::new();
     for inventory in [peer_a, peer_b] {
@@ -1476,7 +1498,9 @@ fn mirror_summary_for(
     summary
 }
 
-fn revision_map(items: &[RevisionItem]) -> BTreeMap<&Path, (&ItemType, &ItemMetadata, &AnalysisOutcome)> {
+fn revision_map(
+    items: &[RevisionItem],
+) -> BTreeMap<&Path, (&ItemType, &ItemMetadata, &AnalysisOutcome)> {
     items
         .iter()
         .map(|item| {

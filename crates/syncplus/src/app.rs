@@ -17,17 +17,16 @@ use notify_rust::Notification;
 use syncplus_core::{
     ActionOutcome, AnalysisConfiguration, AnalysisOutcome, ApplicationMode, ApplicationSettings,
     AuthorizationSnapshot, BackgroundScheduler, ConfirmedPlan, ConflictDecision, ConflictEntry,
-    ConflictEntryKey,
-    ConflictResolution, ConflictReview, DeletionMethod, FreshAnalysis, LocalPrecheckProbe,
-    MetadataRequirements, MissedScheduleDecision, MissedScheduleNotice, OneWaySource,
-    PartialTransferPolicy, Peer, PeerEndpoint, PersistedSyncProfile, PlanActionKind,
-    PeerSide, PrecheckBlockerKind, PrecheckErrorKind, PrecheckResult, RecoveryMethod,
-    RemotePrecheckRequest,
-    ResolutionRun, RetryPolicy, RunEvidenceStore, RunExecutionResult, RunId, RunLifecycle,
-    RunPrecheck, RunReport, RunReportStatus, SavedSecretReference, ScheduleDefinition,
-    SchedulerEvent, SchedulerEventKind, SchedulerNotification, SchedulerNotificationAction,
-    SchedulerNotificationSink, SecretStore, SecretStoreError, SpecialistMetadataRequirements,
-    SshAuthentication, SyncMode, SyncOptions, SyncProfile, SyncProfileId, ThemePreference,
+    ConflictEntryKey, ConflictResolution, ConflictReview, DeletionMethod, FreshAnalysis,
+    LocalPrecheckProbe, MetadataRequirements, MissedScheduleDecision, MissedScheduleNotice,
+    OneWaySource, PartialTransferPolicy, Peer, PeerEndpoint, PeerSide, PersistedSyncProfile,
+    PlanActionKind, PrecheckBlockerKind, PrecheckErrorKind, PrecheckResult, RecoveryMethod,
+    RemotePrecheckRequest, ResolutionRun, RetryPolicy, RunEvidenceStore, RunExecutionResult, RunId,
+    RunLifecycle, RunPrecheck, RunReport, RunReportStatus, SavedSecretReference,
+    ScheduleDefinition, SchedulerEvent, SchedulerEventKind, SchedulerNotification,
+    SchedulerNotificationAction, SchedulerNotificationSink, SecretStore, SecretStoreError,
+    SpecialistMetadataRequirements, SshAuthentication, SyncMode, SyncOptions, SyncProfile,
+    SyncProfileId, ThemePreference,
 };
 
 use crate::chrome::{self, ChromeAccent, ChromeSurface, OverviewAction};
@@ -878,11 +877,11 @@ impl ProfileForm {
                 true,
                 self.timestamps,
             )
-                .with_specialist_metadata(SpecialistMetadataRequirements::new(
-                    self.ownership,
-                    self.access_control_lists,
-                    self.extended_attributes,
-                )),
+            .with_specialist_metadata(SpecialistMetadataRequirements::new(
+                self.ownership,
+                self.access_control_lists,
+                self.extended_attributes,
+            )),
             partial_transfer_policy: self.partial_transfer_policy,
             retry_policy: RetryPolicy::new(
                 retry_attempts,
@@ -2561,13 +2560,12 @@ impl SyncPlusApp {
     pub fn save_profile(&mut self) -> Result<SyncProfileId, UiValidationError> {
         let profile = self.validated_profile()?;
         let authorizations = self.validate_clone(&profile)?;
-        let schedule = if self.settings.mode() == ApplicationMode::Advanced
-            || self.form.schedule_enabled
-        {
-            Some(self.form.build_schedule()?)
-        } else {
-            None
-        };
+        let schedule =
+            if self.settings.mode() == ApplicationMode::Advanced || self.form.schedule_enabled {
+                Some(self.form.build_schedule()?)
+            } else {
+                None
+            };
         if self.form.schedule_enabled
             && profile.options().safe_delete
             && profile.options().deletion_method.is_none()
@@ -3035,7 +3033,9 @@ impl SyncPlusApp {
 
     fn apply_folder_check_result(&mut self, result: ProfileAnalysisResult) {
         let ProfileAnalysisResult {
-            configuration, precheck, ..
+            configuration,
+            precheck,
+            ..
         } = result;
         let profile = configuration.profile().clone();
         match precheck {
@@ -3519,7 +3519,9 @@ impl SyncPlusApp {
         }
         self.folder_gate = FolderGate::Unknown;
         self.status = "Execution Confirmation is unavailable until Fresh Analysis is run again for the current configuration.".to_owned();
-        UiValidationError::Analysis("Fresh Analysis is stale for the current configuration".to_owned())
+        UiValidationError::Analysis(
+            "Fresh Analysis is stale for the current configuration".to_owned(),
+        )
     }
 
     fn profile_for_manual_confirmation(
@@ -5385,16 +5387,13 @@ impl SyncPlusApp {
                         );
                         ui.label(egui::RichText::new("·").color(palette.muted));
                         ui.label(egui::RichText::new(&active.profile_name).small());
-                        ui.with_layout(
-                            egui::Layout::right_to_left(egui::Align::Min),
-                            |ui| {
-                                ui.label(
-                                    egui::RichText::new(format!("Elapsed: {clock}"))
-                                        .small()
-                                        .color(palette.muted),
-                                );
-                            },
-                        );
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                            ui.label(
+                                egui::RichText::new(format!("Elapsed: {clock}"))
+                                    .small()
+                                    .color(palette.muted),
+                            );
+                        });
                     });
                     ui.label(
                         egui::RichText::new(format!(
@@ -5417,12 +5416,9 @@ impl SyncPlusApp {
                         });
                     });
                     ui.label(
-                        egui::RichText::new(format!(
-                            "{} → {}",
-                            active.source, active.destination,
-                        ))
-                        .small()
-                        .color(palette.muted),
+                        egui::RichText::new(format!("{} → {}", active.source, active.destination,))
+                            .small()
+                            .color(palette.muted),
                     );
                 });
             ui.add_space(6.0);
@@ -5517,7 +5513,11 @@ impl SyncPlusApp {
                 Self::draw_progress_bar(ui, ratio, &palette);
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new("1").small().color(palette.muted));
-                    ui.label(egui::RichText::new(progress_text).small().color(palette.muted));
+                    ui.label(
+                        egui::RichText::new(progress_text)
+                            .small()
+                            .color(palette.muted),
+                    );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
                         ui.label(egui::RichText::new("100").small().color(palette.muted));
                     });
@@ -5536,38 +5536,39 @@ impl SyncPlusApp {
         ui.add_space(6.0);
     }
 
-fn draw_progress_bar(ui: &mut egui::Ui, ratio: f32, palette: &BrandTheme) {
-    let (rect, _) = ui.allocate_exact_size(
-        egui::vec2(ui.available_width(), 10.0),
-        egui::Sense::hover(),
-    );
-    let ratio = ratio.clamp(0.0, 1.0);
-    let red_end = rect.left() + rect.width() / 3.0;
-    let amber_end = rect.left() + rect.width() * 2.0 / 3.0;
-    ui.painter().rect_filled(
-        egui::Rect::from_min_max(rect.left_top(), egui::pos2(red_end, rect.bottom())),
-        egui::CornerRadius::same(3),
-        palette.danger,
-    );
-    ui.painter().rect_filled(
-        egui::Rect::from_min_max(
-            egui::pos2(red_end, rect.top()),
-            egui::pos2(amber_end, rect.bottom()),
-        ),
-        egui::CornerRadius::ZERO,
-        palette.warning,
-    );
-    ui.painter().rect_filled(
-        egui::Rect::from_min_max(egui::pos2(amber_end, rect.top()), rect.right_bottom()),
-        egui::CornerRadius::same(3),
-        palette.success,
-    );
-    let marker_x = rect.left() + rect.width() * ratio;
-    ui.painter().line_segment(
-        [egui::pos2(marker_x, rect.top() - 3.0), egui::pos2(marker_x, rect.bottom() + 3.0)],
-        egui::Stroke::new(2.0, palette.text),
-    );
-}
+    fn draw_progress_bar(ui: &mut egui::Ui, ratio: f32, palette: &BrandTheme) {
+        let (rect, _) =
+            ui.allocate_exact_size(egui::vec2(ui.available_width(), 10.0), egui::Sense::hover());
+        let ratio = ratio.clamp(0.0, 1.0);
+        let red_end = rect.left() + rect.width() / 3.0;
+        let amber_end = rect.left() + rect.width() * 2.0 / 3.0;
+        ui.painter().rect_filled(
+            egui::Rect::from_min_max(rect.left_top(), egui::pos2(red_end, rect.bottom())),
+            egui::CornerRadius::same(3),
+            palette.danger,
+        );
+        ui.painter().rect_filled(
+            egui::Rect::from_min_max(
+                egui::pos2(red_end, rect.top()),
+                egui::pos2(amber_end, rect.bottom()),
+            ),
+            egui::CornerRadius::ZERO,
+            palette.warning,
+        );
+        ui.painter().rect_filled(
+            egui::Rect::from_min_max(egui::pos2(amber_end, rect.top()), rect.right_bottom()),
+            egui::CornerRadius::same(3),
+            palette.success,
+        );
+        let marker_x = rect.left() + rect.width() * ratio;
+        ui.painter().line_segment(
+            [
+                egui::pos2(marker_x, rect.top() - 3.0),
+                egui::pos2(marker_x, rect.bottom() + 3.0),
+            ],
+            egui::Stroke::new(2.0, palette.text),
+        );
+    }
 
     fn draw_fresh_analysis_banner(&self, ui: &mut egui::Ui) {
         if self.active_analysis.is_some() {
@@ -5665,7 +5666,8 @@ fn draw_progress_bar(ui: &mut egui::Ui, ratio: f32, palette: &BrandTheme) {
                         .color(palette.muted),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if review_is_green && primary_button_enabled(ui, "Synchronise", true).clicked() {
+                    if review_is_green && primary_button_enabled(ui, "Synchronise", true).clicked()
+                    {
                         request_start = true;
                     }
                     let dry_run_clicked = if review_is_green {
@@ -5822,7 +5824,9 @@ fn draw_progress_bar(ui: &mut egui::Ui, ratio: f32, palette: &BrandTheme) {
             let expanded = self.selected_run_report == Some(report.run_id());
             let id = ui.make_persistent_id(("run-report", report.run_id().value()));
             let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(
-                ui.ctx(), id, expanded,
+                ui.ctx(),
+                id,
+                expanded,
             );
             state.set_open(expanded);
 
@@ -5899,7 +5903,8 @@ fn draw_progress_bar(ui: &mut egui::Ui, ratio: f32, palette: &BrandTheme) {
                     }
                 });
             });
-            if custom_header_clicked || toggle_response.clicked() || header_response.inner.clicked() {
+            if custom_header_clicked || toggle_response.clicked() || header_response.inner.clicked()
+            {
                 requested_expansion = Some(if expanded {
                     None
                 } else {
@@ -6082,14 +6087,11 @@ fn draw_progress_bar(ui: &mut egui::Ui, ratio: f32, palette: &BrandTheme) {
                                 .color(palette.muted),
                         );
                         ui.add_space(8.0);
-                        ui.with_layout(
-                            egui::Layout::right_to_left(egui::Align::Center),
-                            |ui| {
-                                if run_id.is_some() {
-                                    open_report = ui.button("Open Run Report").clicked();
-                                }
-                            },
-                        );
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if run_id.is_some() {
+                                open_report = ui.button("Open Run Report").clicked();
+                            }
+                        });
                     });
             });
 
@@ -6101,7 +6103,6 @@ fn draw_progress_bar(ui: &mut egui::Ui, ratio: f32, palette: &BrandTheme) {
             self.notifications.remove(0);
         }
     }
-
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -6322,11 +6323,7 @@ fn draw_compatibility_review(ui: &mut egui::Ui, profile: &SyncProfile, precheck:
     });
 }
 
-fn draw_review_gate_notice(
-    ui: &mut egui::Ui,
-    review: &PlanReviewState,
-    details_open: &mut bool,
-) {
+fn draw_review_gate_notice(ui: &mut egui::Ui, review: &PlanReviewState, details_open: &mut bool) {
     let palette = ui_palette(ui);
     let Some(precheck) = review.precheck.as_ref() else {
         if review.error.is_none() {
@@ -6336,14 +6333,11 @@ fn draw_review_gate_notice(
             status_dot(ui, palette.danger);
             ui.label(egui::RichText::new("Review blocked").strong());
             ui.label(egui::RichText::new("Fresh Analysis needs attention.").small());
-            ui.with_layout(
-                egui::Layout::right_to_left(egui::Align::Center),
-                |ui| {
-                    if secondary_button(ui, "Details").clicked() {
-                        *details_open = true;
-                    }
-                },
-            );
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if secondary_button(ui, "Details").clicked() {
+                    *details_open = true;
+                }
+            });
         });
         ui.add_space(8.0);
         return;
@@ -6387,14 +6381,11 @@ fn draw_review_gate_notice(
             .strong(),
         );
         ui.label(egui::RichText::new(message).small());
-        ui.with_layout(
-            egui::Layout::right_to_left(egui::Align::Center),
-            |ui| {
-                if secondary_button(ui, "Details").clicked() {
-                    *details_open = true;
-                }
-            },
-        );
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if secondary_button(ui, "Details").clicked() {
+                *details_open = true;
+            }
+        });
     });
     ui.add_space(8.0);
 }
@@ -6641,10 +6632,9 @@ fn draw_effective_review_summary(
         verified_metadata.push("extended attributes");
     }
     let exclusions = analysis.specification().exclusions().count();
-    let bandwidth = options.bandwidth_limit_kib_per_second().map_or_else(
-        || "unlimited".to_owned(),
-        |limit| format!("{limit} KiB/s"),
-    );
+    let bandwidth = options
+        .bandwidth_limit_kib_per_second()
+        .map_or_else(|| "unlimited".to_owned(), |limit| format!("{limit} KiB/s"));
 
     card_frame(ui).show(ui, |ui| {
         ui.label(
@@ -6715,11 +6705,7 @@ fn draw_effective_review_summary(
 }
 
 fn enabled_disabled(enabled: bool) -> &'static str {
-    if enabled {
-        "Enabled"
-    } else {
-        "Disabled"
-    }
+    if enabled { "Enabled" } else { "Disabled" }
 }
 
 fn unattended_consequence(
@@ -7207,10 +7193,9 @@ fn add_transfer_widget(
     layout: egui::Layout,
     widget: impl egui::Widget,
 ) -> egui::Response {
-    ui.scope_builder(
-        egui::UiBuilder::new().max_rect(rect).layout(layout),
-        |ui| ui.add_sized(rect.size(), widget),
-    )
+    ui.scope_builder(egui::UiBuilder::new().max_rect(rect).layout(layout), |ui| {
+        ui.add_sized(rect.size(), widget)
+    })
     .inner
 }
 
@@ -7221,11 +7206,8 @@ fn draw_transfer_pane_header(
     root: &str,
     palette: &BrandTheme,
 ) {
-    ui.painter().rect_filled(
-        rect,
-        egui::CornerRadius::same(8),
-        palette.field,
-    );
+    ui.painter()
+        .rect_filled(rect, egui::CornerRadius::same(8), palette.field);
     ui.painter().rect_stroke(
         rect,
         egui::CornerRadius::same(8),
@@ -7266,9 +7248,14 @@ fn draw_transfer_rail_header(
         ui,
         rect,
         egui::Layout::centered_and_justified(egui::Direction::LeftToRight),
-        egui::Label::new(egui::RichText::new(label).small().strong().color(palette.muted))
-            .halign(egui::Align::Center)
-            .truncate(),
+        egui::Label::new(
+            egui::RichText::new(label)
+                .small()
+                .strong()
+                .color(palette.muted),
+        )
+        .halign(egui::Align::Center)
+        .truncate(),
     );
 }
 
@@ -7303,23 +7290,26 @@ fn draw_transfer_browser_row(
         })
     });
     let outcome = current_item.map(|item| item.outcome());
-    let (left_path, right_path) = if mirror
-        && action.is_some_and(|action| action.source_side() == PeerSide::PeerB)
-    {
-        (relative.clone(), relative.clone())
-    } else {
-        (
-            if action.is_some_and(|action| action.kind() == PlanActionKind::RemoveDestination) {
-                "No matching source item".to_owned()
-            } else {
-                relative.clone()
-            },
-            relative.clone(),
-        )
-    };
+    let (left_path, right_path) =
+        if mirror && action.is_some_and(|action| action.source_side() == PeerSide::PeerB) {
+            (relative.clone(), relative.clone())
+        } else {
+            (
+                if action.is_some_and(|action| action.kind() == PlanActionKind::RemoveDestination) {
+                    "No matching source item".to_owned()
+                } else {
+                    relative.clone()
+                },
+                relative.clone(),
+            )
+        };
     let size = action
         .and_then(|action| action.size())
-        .or_else(|| source_item.or(destination_item).map(|item| item.metadata().size()))
+        .or_else(|| {
+            source_item
+                .or(destination_item)
+                .map(|item| item.metadata().size())
+        })
         .map(format_bytes)
         .unwrap_or_else(|| "metadata".to_owned());
     let detail = current_item.map_or_else(
@@ -7415,7 +7405,12 @@ fn draw_transfer_browser_row(
         if action.kind() == PlanActionKind::RemoveDestination {
             ("×", "Remove destination", palette.danger, action_label)
         } else if action.kind() == PlanActionKind::RemoveSourceAfterVerification {
-            ("✓", "Verify, then remove source", palette.warning, action_label)
+            (
+                "✓",
+                "Verify, then remove source",
+                palette.warning,
+                action_label,
+            )
         } else if mirror && action.source_side() == PeerSide::PeerB {
             ("←", "Peer B → Peer A", palette.success, action_label)
         } else if mirror {
@@ -7432,10 +7427,8 @@ fn draw_transfer_browser_row(
     let destination_tooltip = destination_path.display().to_string();
     let gap = ui.spacing().item_spacing.x;
     let row_width = transfer_browser_row_width(pane_width, rail_width, gap);
-    let (row_rect, _) = ui.allocate_exact_size(
-        egui::vec2(row_width, row_height),
-        egui::Sense::hover(),
-    );
+    let (row_rect, _) =
+        ui.allocate_exact_size(egui::vec2(row_width, row_height), egui::Sense::hover());
     let (left_rect, rail_rect, right_rect) =
         transfer_browser_column_rects(row_rect, pane_width, rail_width, gap);
     draw_transfer_file_cell(
@@ -7499,10 +7492,8 @@ fn draw_transfer_empty_browser_row(
 ) {
     let gap = ui.spacing().item_spacing.x;
     let row_width = transfer_browser_row_width(pane_width, rail_width, gap);
-    let (row_rect, _) = ui.allocate_exact_size(
-        egui::vec2(row_width, row_height),
-        egui::Sense::hover(),
-    );
+    let (row_rect, _) =
+        ui.allocate_exact_size(egui::vec2(row_width, row_height), egui::Sense::hover());
     let (left_rect, rail_rect, right_rect) =
         transfer_browser_column_rects(row_rect, pane_width, rail_width, gap);
     draw_transfer_file_cell(
@@ -7572,9 +7563,8 @@ fn precheck_blocks_transfer_side(
         applies_to_side
             && (blocker.path() == root.as_path()
                 || blocker.path().starts_with(root.as_path())
-                || item_path.is_some_and(|path| {
-                    path == blocker.path() || path.starts_with(blocker.path())
-                }))
+                || item_path
+                    .is_some_and(|path| path == blocker.path() || path.starts_with(blocker.path())))
     })
 }
 
@@ -7624,7 +7614,11 @@ fn transfer_side_styles(
                 Some(2) => (palette.warning_soft, "Review", palette.warning),
                 Some(3) => (palette.warning_soft, "Error", palette.warning),
                 Some(4) => (palette.danger_soft, "Blocked", palette.danger),
-                None => (palette.warning_soft, "Awaiting verification", palette.warning),
+                None => (
+                    palette.warning_soft,
+                    "Awaiting verification",
+                    palette.warning,
+                ),
                 _ => unreachable!(),
             };
             (
@@ -7701,11 +7695,8 @@ fn draw_transfer_file_cell(
     status: &str,
     status_color: egui::Color32,
 ) {
-    ui.painter().rect_filled(
-        rect,
-        egui::CornerRadius::same(7),
-        fill,
-    );
+    ui.painter()
+        .rect_filled(rect, egui::CornerRadius::same(7), fill);
     ui.painter().rect_stroke(
         rect,
         egui::CornerRadius::same(7),
@@ -7765,10 +7756,7 @@ fn draw_transfer_direction_cell(
         egui::vec2(glyph_width, first_line_height),
     );
     let direction_rect = egui::Rect::from_min_size(
-        egui::pos2(
-            glyph_rect.right() + ui.spacing().item_spacing.x,
-            rect.top(),
-        ),
+        egui::pos2(glyph_rect.right() + ui.spacing().item_spacing.x, rect.top()),
         egui::vec2(
             (rect.right() - glyph_rect.right() - ui.spacing().item_spacing.x).max(1.0),
             first_line_height,
@@ -7776,7 +7764,10 @@ fn draw_transfer_direction_cell(
     );
     let detail_rect = egui::Rect::from_min_size(
         egui::pos2(rect.left(), rect.top() + first_line_height + 2.0),
-        egui::vec2(rect.width(), (rect.height() - first_line_height - 2.0).max(1.0)),
+        egui::vec2(
+            rect.width(),
+            (rect.height() - first_line_height - 2.0).max(1.0),
+        ),
     );
     add_transfer_widget(
         ui,
@@ -8018,10 +8009,8 @@ impl SyncPlusApp {
                                 && self.folder_gate.dry_run_enabled();
                             if should_auto_analyze {
                                 if let Err(error) = self.start_analysis(ui.ctx()) {
-                                    self.status = format_form_validation_diagnostic(
-                                        &self.form,
-                                        &error,
-                                    );
+                                    self.status =
+                                        format_form_validation_diagnostic(&self.form, &error);
                                 }
                             }
                             let (request_analyze, request_start) =
@@ -8131,8 +8120,7 @@ fn report_action_trash_button(ui: &mut egui::Ui) -> egui::Response {
         ],
         stroke,
     );
-    response
-        .on_hover_text("Remove this completed Run Report from SyncPlus")
+    response.on_hover_text("Remove this completed Run Report from SyncPlus")
 }
 
 fn draw_run_report_header(ui: &mut egui::Ui, report: &RunReport, expanded: bool) -> egui::Response {
@@ -8169,18 +8157,11 @@ fn draw_run_report_header(ui: &mut egui::Ui, report: &RunReport, expanded: bool)
     let run_width = 60.0;
     let status_width = 112.0;
     let time_width = 190.0;
-    let profile_width = (content_rect.width()
-        - run_width
-        - status_width
-        - time_width
-        - gap * 3.0)
-        .max(1.0);
+    let profile_width =
+        (content_rect.width() - run_width - status_width - time_width - gap * 3.0).max(1.0);
     let row_height = content_rect.height();
 
-    let run_rect = egui::Rect::from_min_size(
-        content_rect.min,
-        egui::vec2(run_width, row_height),
-    );
+    let run_rect = egui::Rect::from_min_size(content_rect.min, egui::vec2(run_width, row_height));
     let profile_rect = egui::Rect::from_min_size(
         egui::pos2(run_rect.right() + gap, content_rect.top()),
         egui::vec2(profile_width, row_height),
@@ -8206,9 +8187,11 @@ fn draw_run_report_header(ui: &mut egui::Ui, report: &RunReport, expanded: bool)
         |ui| {
             ui.add_sized(
                 egui::vec2(run_rect.width(), run_rect.height()),
-                egui::Label::new(egui::RichText::new(format!("Run {}", report.run_id().value())).strong())
-                    .halign(egui::Align::Min)
-                    .truncate(),
+                egui::Label::new(
+                    egui::RichText::new(format!("Run {}", report.run_id().value())).strong(),
+                )
+                .halign(egui::Align::Min)
+                .truncate(),
             );
         },
     );
@@ -8280,9 +8263,8 @@ fn civil_date_from_days(days_since_epoch: i64) -> (i64, i64, i64) {
         (shifted_days - 146_096) / 146_097
     };
     let day_of_era = shifted_days - era * 146_097;
-    let year_of_era = (day_of_era - day_of_era / 1_460 + day_of_era / 36_524
-        - day_of_era / 146_096)
-        / 365;
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
     let year = year_of_era + era * 400;
     let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
     let month_part = (5 * day_of_year + 2) / 153;
@@ -8326,9 +8308,8 @@ fn draw_run_report_detail(
                 RunReportStatus::Completed | RunReportStatus::ReviewCleared
             ) && report_action_trash_button(ui).clicked()
             {
-                *pending_report_action = Some(PendingReportAction::RemoveCompletedReport(
-                    report.run_id(),
-                ));
+                *pending_report_action =
+                    Some(PendingReportAction::RemoveCompletedReport(report.run_id()));
             }
             if report.can_mark_review_cleared()
                 && ui
@@ -8374,7 +8355,12 @@ fn draw_run_report_detail(
     let review_count = report
         .items()
         .iter()
-        .filter(|item| !matches!(item.outcome(), ActionOutcome::Completed | ActionOutcome::Failed(_)))
+        .filter(|item| {
+            !matches!(
+                item.outcome(),
+                ActionOutcome::Completed | ActionOutcome::Failed(_)
+            )
+        })
         .count();
     ui.horizontal_wrapped(|ui| {
         ui.label(format!("Transferred: {transferred_count} files"));
@@ -9337,13 +9323,13 @@ fn draw_compact_ssh_fields(
         AuthenticationForm::Key => {
             ui.add_sized(
                 egui::vec2(ui.available_width(), theme::FIELD_HEIGHT),
-                singleline_edit(&mut endpoint.identity).hint_text(if display_mode
-                    == ApplicationMode::Simple
-                {
-                    "SSH key file"
-                } else {
-                    "Identity file"
-                }),
+                singleline_edit(&mut endpoint.identity).hint_text(
+                    if display_mode == ApplicationMode::Simple {
+                        "SSH key file"
+                    } else {
+                        "Identity file"
+                    },
+                ),
             );
         }
         AuthenticationForm::SavedPassword => {
@@ -9505,10 +9491,7 @@ fn draw_endpoint(
     browsed
 }
 
-fn approved_ssh_fingerprint(
-    store: &RunEvidenceStore,
-    endpoint: &EndpointForm,
-) -> Option<String> {
+fn approved_ssh_fingerprint(store: &RunEvidenceStore, endpoint: &EndpointForm) -> Option<String> {
     let peer = endpoint.build("SSH endpoint").ok()?;
     let ssh_peer = peer.ssh_peer()?;
     store
@@ -9923,11 +9906,8 @@ mod tests {
     #[test]
     fn unchanged_review_keeps_both_inventory_panes_visible() {
         let (form, _source, base) = filesystem_form();
-        fs::write(
-            base.join("destination").join("keep.txt"),
-            b"new contents",
-        )
-        .expect("matching destination file");
+        fs::write(base.join("destination").join("keep.txt"), b"new contents")
+            .expect("matching destination file");
         let mut syncplus = app();
         syncplus.form = form;
 
@@ -9955,10 +9935,8 @@ mod tests {
         let pane_width = 312.0;
         let rail_width = 112.0;
         let row_width = transfer_browser_row_width(pane_width, rail_width, gap);
-        let row_rect = egui::Rect::from_min_size(
-            egui::pos2(20.0, 40.0),
-            egui::vec2(row_width, 48.0),
-        );
+        let row_rect =
+            egui::Rect::from_min_size(egui::pos2(20.0, 40.0), egui::vec2(row_width, 48.0));
 
         let (left, rail, right) =
             transfer_browser_column_rects(row_rect, pane_width, rail_width, gap);
@@ -10387,8 +10365,7 @@ mod tests {
             input.screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, screen));
             let output = context.run_ui(input, |context| {
                 app.apply_theme(context);
-                egui::CentralPanel::default()
-                    .show(context, |ui| app.draw_central_content(ui));
+                egui::CentralPanel::default().show(context, |ui| app.draw_central_content(ui));
             });
             if output.shapes.is_empty() {
                 output.drop_without_applying_deltas();
@@ -10584,10 +10561,7 @@ mod tests {
     #[test]
     fn run_report_time_is_readable_and_safe_for_legacy_rows() {
         assert_eq!(format_run_report_time(0), "Date unavailable");
-        assert_eq!(
-            format_run_report_time(86_400),
-            "1970-01-02 00:00:00 UTC"
-        );
+        assert_eq!(format_run_report_time(86_400), "1970-01-02 00:00:00 UTC");
     }
 
     #[test]
@@ -10752,9 +10726,11 @@ mod tests {
             .iter()
             .find(|profile| profile.id() == id)
             .expect("saved profile");
-        assert!(!persisted
-            .authorizations()
-            .allow_unattended_permanent_removal());
+        assert!(
+            !persisted
+                .authorizations()
+                .allow_unattended_permanent_removal()
+        );
     }
 
     #[test]
@@ -10918,11 +10894,12 @@ mod tests {
         app.manual_deletion_method = Some(DeletionMethod::Trash);
         app.confirm_review()
             .expect("explicit Trash choice should confirm");
-        assert!(app
-            .review
-            .as_ref()
-            .and_then(|review| review.confirmed_plan.as_ref())
-            .is_some());
+        assert!(
+            app.review
+                .as_ref()
+                .and_then(|review| review.confirmed_plan.as_ref())
+                .is_some()
+        );
 
         fs::remove_dir_all(base).expect("test directory cleanup");
     }
@@ -11028,7 +11005,10 @@ mod tests {
 
         let (simple_texts, _) = painted_output_for(&mut app, ThemePreference::Light);
         let simple = simple_texts.join("\n");
-        assert!(!simple.contains("Port"), "Simple Mode must hide SSH port in {simple}");
+        assert!(
+            !simple.contains("Port"),
+            "Simple Mode must hide SSH port in {simple}"
+        );
         assert!(
             !simple.contains("SSH host identity is checked"),
             "Simple Mode must hide SSH host identity details in {simple}"
@@ -11342,7 +11322,10 @@ mod tests {
             "Bandwidth limit: 512 KiB/s",
             "Excluded patterns: 1",
         ] {
-            assert!(review.contains(expected), "Review must show {expected}: {review}");
+            assert!(
+                review.contains(expected),
+                "Review must show {expected}: {review}"
+            );
         }
 
         fs::remove_dir_all(base).expect("test directory cleanup");
@@ -11447,7 +11430,10 @@ mod tests {
         app.poll_analysis();
 
         assert!(app.active_analysis.is_none());
-        assert!(app.status().contains("older profile, mode, or authorization"));
+        assert!(
+            app.status()
+                .contains("older profile, mode, or authorization")
+        );
         assert!(!app.can_synchronise());
 
         fs::remove_dir_all(base).expect("test directory cleanup");
@@ -11667,7 +11653,10 @@ mod tests {
             "Preserve and verify access-control lists",
             "Preserve and verify extended attributes",
         ] {
-            assert!(advanced.contains(explanation), "Advanced Mode must show {explanation} in {advanced}");
+            assert!(
+                advanced.contains(explanation),
+                "Advanced Mode must show {explanation} in {advanced}"
+            );
         }
         assert!(advanced.contains("precheck blocks the run"));
         assert!(advanced.contains("Mirror Equality"));

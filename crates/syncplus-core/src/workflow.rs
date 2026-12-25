@@ -8,24 +8,19 @@ use std::{
 
 use crate::replacement::cleanup_partial_transfer_artifacts;
 use crate::{
-    ActionOutcome, ActionReason, AnalysisError, AuthorizationSnapshot, ConfirmedPlan, ConflictResolution,
-    DeletionMethod,
-    ConflictResolutionAction, CompletionReconciliation, ContentProof, ControlledTransfer,
-    FileMetadataProof, FilesystemResolutionExecutor, FreshAnalysis, JournalEvent, OneWayPlan,
-    MirrorResolutionOutcome, MirrorResolutionReportItem, MirrorResolutionReviewState,
-    PlanAction, PlanActionKind, PlanRecord, PreActionState, PrecheckBlocked,
-    PrecheckErrorKind, PrecheckFailure, PrecheckLease, PrecheckProbe,
-    PreservedCopyExecutionError, PreservedCopyExecutionOutcome, ProcessError,
-    ProcessSpecification, RecoveryEvidence,
-    MirrorDeletionResult, RecoveryMethod, ReplacementError, ResolutionRun, ResolutionRunError,
-    ResolutionRunOutcome,
-    RetryPolicy,
-    RunEvidenceStore, RunId, RunPrecheck, RunReport, RunReportStatus, RunSnapshot,
-    SafeDeleteError, ScopeLockOwner,
-    SourceInventorySnapshot, StorageError, SyncBaseline, TransferError, VerificationError,
-    VerifiedReplacement, PeerScope, PeerScopeLock, PeerScopeLockRegistry, SshRunBackend,
-    SshRecoveryBoundary, SshRunError, SshRemotePrecheck, RemotePrecheckRequest,
-    SshTransferEvidence,
+    ActionOutcome, ActionReason, AnalysisError, AuthorizationSnapshot, CompletionReconciliation,
+    ConfirmedPlan, ConflictResolution, ConflictResolutionAction, ContentProof, ControlledTransfer,
+    DeletionMethod, FileMetadataProof, FilesystemResolutionExecutor, FreshAnalysis, JournalEvent,
+    MirrorDeletionResult, MirrorResolutionOutcome, MirrorResolutionReportItem,
+    MirrorResolutionReviewState, OneWayPlan, PeerScope, PeerScopeLock, PeerScopeLockRegistry,
+    PlanAction, PlanActionKind, PlanRecord, PreActionState, PrecheckBlocked, PrecheckErrorKind,
+    PrecheckFailure, PrecheckLease, PrecheckProbe, PreservedCopyExecutionError,
+    PreservedCopyExecutionOutcome, ProcessError, ProcessSpecification, RecoveryEvidence,
+    RecoveryMethod, RemotePrecheckRequest, ReplacementError, ResolutionRun, ResolutionRunError,
+    ResolutionRunOutcome, RetryPolicy, RunEvidenceStore, RunId, RunPrecheck, RunReport,
+    RunReportStatus, RunSnapshot, SafeDeleteError, ScopeLockOwner, SourceInventorySnapshot,
+    SshRecoveryBoundary, SshRemotePrecheck, SshRunBackend, SshRunError, SshTransferEvidence,
+    StorageError, SyncBaseline, TransferError, VerificationError, VerifiedReplacement,
 };
 
 #[derive(Debug)]
@@ -309,11 +304,8 @@ impl RunWorkflow {
             mark_unattended_blocked(store, run_id, profile, &error)?;
             return Err(error);
         }
-        let (peer_a_volume_identity, peer_b_volume_identity) = orient_volume_identities(
-            profile,
-            source_volume_identity,
-            destination_volume_identity,
-        );
+        let (peer_a_volume_identity, peer_b_volume_identity) =
+            orient_volume_identities(profile, source_volume_identity, destination_volume_identity);
         store.record_run_volume_identities(
             run_id,
             peer_a_volume_identity,
@@ -429,11 +421,8 @@ impl RunWorkflow {
             false,
         )?;
 
-        let (peer_a_volume_identity, peer_b_volume_identity) = orient_volume_identities(
-            profile,
-            source_volume_identity,
-            destination_volume_identity,
-        );
+        let (peer_a_volume_identity, peer_b_volume_identity) =
+            orient_volume_identities(profile, source_volume_identity, destination_volume_identity);
         let snapshot = RunSnapshot::from_profile_with_volume_identities(
             run_id,
             profile,
@@ -443,9 +432,8 @@ impl RunWorkflow {
         )?;
         store.backup_before_file_change()?;
         store.begin_run(&snapshot)?;
-        let inventory = SourceInventorySnapshot::from_inventory(
-            confirmed.fresh_analysis().source_inventory(),
-        );
+        let inventory =
+            SourceInventorySnapshot::from_inventory(confirmed.fresh_analysis().source_inventory());
         let destination_inventory = SourceInventorySnapshot::from_inventory(
             confirmed.fresh_analysis().destination_inventory(),
         );
@@ -461,11 +449,7 @@ impl RunWorkflow {
             store.append_event(
                 run_id,
                 JournalEvent::Planned {
-                    action: resolution_plan_record(
-                        confirmed.fresh_analysis(),
-                        action_id,
-                        action,
-                    )?,
+                    action: resolution_plan_record(confirmed.fresh_analysis(), action_id, action)?,
                 },
             )?;
         }
@@ -594,7 +578,13 @@ impl RunWorkflow {
         let (_remote_side, remote_peer) = ssh_peer_for_profile(profile)?;
         let (_, remote_request) = RemotePrecheckRequest::from_profile(profile)
             .map_err(|error| WorkflowError::InvalidRun(error.to_string()))?;
-        validate_ssh_permits(remote_peer, credential, host_permit, precheck, remote_request)?;
+        validate_ssh_permits(
+            remote_peer,
+            credential,
+            host_permit,
+            precheck,
+            remote_request,
+        )?;
         let _initial_remote_permit =
             self.refresh_ssh_precheck(profile, credential, host_permit, backend)?;
         let analysis = self.analyze_ssh(profile, credential, host_permit, backend)?;
@@ -705,13 +695,14 @@ impl RunWorkflow {
                 return Err(error);
             }
         };
-        let remote_permit = match self.refresh_ssh_precheck(profile, credential, host_permit, backend) {
-            Ok(permit) => permit,
-            Err(error) => {
-                mark_unattended_blocked(store, run_id, profile, &error)?;
-                return Err(error);
-            }
-        };
+        let remote_permit =
+            match self.refresh_ssh_precheck(profile, credential, host_permit, backend) {
+                Ok(permit) => permit,
+                Err(error) => {
+                    mark_unattended_blocked(store, run_id, profile, &error)?;
+                    return Err(error);
+                }
+            };
         let report = match self.execute_ssh_confirmed(
             run_id,
             &confirmed,
@@ -757,8 +748,10 @@ impl RunWorkflow {
         F: Fn() -> bool,
     {
         let report = store.load_report(run_id)?;
-        if matches!(report.status(), RunReportStatus::Completed | RunReportStatus::ReviewCleared)
-        {
+        if matches!(
+            report.status(),
+            RunReportStatus::Completed | RunReportStatus::ReviewCleared
+        ) {
             return Err(WorkflowError::InvalidRun(
                 "only an incomplete SSH run can be resumed".to_owned(),
             ));
@@ -800,7 +793,8 @@ impl RunWorkflow {
         if !confirm(&confirmed) {
             return Err(WorkflowError::ConfirmationRequired);
         }
-        let remote_permit = self.refresh_ssh_precheck(&profile, credential, host_permit, backend)?;
+        let remote_permit =
+            self.refresh_ssh_precheck(&profile, credential, host_permit, backend)?;
         self.execute_ssh_confirmed(
             next_run_id,
             &confirmed,
@@ -845,10 +839,7 @@ impl RunWorkflow {
     {
         let specification = ProcessSpecification::from_profile(profile)
             .map_err(|error| WorkflowError::InvalidRun(error.to_string()))?;
-        let exclusions: Vec<String> = specification
-            .exclusions()
-            .map(ToOwned::to_owned)
-            .collect();
+        let exclusions: Vec<String> = specification.exclusions().map(ToOwned::to_owned).collect();
         let (source_side, destination_side) = if profile.mode() == crate::SyncMode::Mirror {
             (crate::PeerSide::PeerA, crate::PeerSide::PeerB)
         } else {
@@ -958,8 +949,7 @@ impl RunWorkflow {
             && !authorizations.allow_unattended_permanent_removal()
         {
             return Err(WorkflowError::InvalidRun(
-                "SSH Permanent Removal requires separate explicit authorization"
-                    .to_owned(),
+                "SSH Permanent Removal requires separate explicit authorization".to_owned(),
             ));
         }
         store.backup_before_file_change()?;
@@ -1062,9 +1052,7 @@ impl RunWorkflow {
         )?;
         let source_peer = peer_for_side(profile, action.source_side());
         let destination_peer = peer_for_side(profile, action.source_side().opposite());
-        if action.kind() == PlanActionKind::RemoveSourceAfterVerification
-            && !source_peer.is_ssh()
-        {
+        if action.kind() == PlanActionKind::RemoveSourceAfterVerification && !source_peer.is_ssh() {
             store.append_event(
                 run_id,
                 JournalEvent::Deferred {
@@ -1090,7 +1078,9 @@ impl RunWorkflow {
         let remote_peer = source_peer
             .ssh_peer()
             .or_else(|| destination_peer.ssh_peer())
-            .ok_or_else(|| WorkflowError::InvalidRun("SSH action has no remote endpoint".to_owned()))?;
+            .ok_or_else(|| {
+                WorkflowError::InvalidRun("SSH action has no remote endpoint".to_owned())
+            })?;
         let request = crate::SshTransferRequest::new(
             run_id,
             plan.specification(),
@@ -1161,7 +1151,7 @@ impl RunWorkflow {
                                     .to_owned(),
                             ),
                             store,
-                        )
+                        );
                     }
                 };
                 if let Err(error) = store.append_event(
@@ -1198,35 +1188,34 @@ impl RunWorkflow {
                 Ok(ActionDisposition::Continue)
             }
             PlanActionKind::RemoveSourceAfterVerification => {
-                let evidence = if let Some(evidence) =
-                    verified_transfers.remove(action.relative_path())
-                {
-                    evidence
-                } else {
-                    match self.run_ssh_transfer(
-                        run_id,
-                        action.action_id(),
-                        plan.specification().options().retry_policy(),
-                        &request,
-                        backend,
-                        should_cancel,
-                        store,
-                    ) {
-                        Ok(evidence) => evidence,
-                        Err(SshTransferExecutionError::Journal(error)) => {
-                            return self.record_journal_failure(
-                                run_id,
-                                plan,
-                                action,
-                                WorkflowError::Storage(error),
-                                store,
-                            );
+                let evidence =
+                    if let Some(evidence) = verified_transfers.remove(action.relative_path()) {
+                        evidence
+                    } else {
+                        match self.run_ssh_transfer(
+                            run_id,
+                            action.action_id(),
+                            plan.specification().options().retry_policy(),
+                            &request,
+                            backend,
+                            should_cancel,
+                            store,
+                        ) {
+                            Ok(evidence) => evidence,
+                            Err(SshTransferExecutionError::Journal(error)) => {
+                                return self.record_journal_failure(
+                                    run_id,
+                                    plan,
+                                    action,
+                                    WorkflowError::Storage(error),
+                                    store,
+                                );
+                            }
+                            Err(SshTransferExecutionError::Remote(error)) => {
+                                return self.record_ssh_failure(run_id, action, error, store);
+                            }
                         }
-                        Err(SshTransferExecutionError::Remote(error)) => {
-                            return self.record_ssh_failure(run_id, action, error, store);
-                        }
-                    }
-                };
+                    };
                 let item = ssh_source_item(plan, action)?;
                 if !evidence.matches_request(&request)
                     || !evidence.matches_inventory(item, plan.specification().options().metadata())
@@ -1260,7 +1249,7 @@ impl RunWorkflow {
                                     .to_owned(),
                             ),
                             store,
-                        )
+                        );
                     }
                 };
                 if let Err(error) = store.append_event(
@@ -1409,7 +1398,8 @@ impl RunWorkflow {
             match result {
                 Ok(evidence) => return Ok(evidence),
                 Err(error) if error.is_retryable() && attempt + 1 < policy.max_attempts() => {
-                    store.record_scheduler_retry(run_id, u32::from(attempt + 1), false)
+                    store
+                        .record_scheduler_retry(run_id, u32::from(attempt + 1), false)
                         .map_err(SshTransferExecutionError::Journal)?;
                     let delay = policy.delay_for_retry(attempt + 1);
                     if !sleep_interruptibly(delay, should_cancel) {
@@ -1448,10 +1438,12 @@ impl RunWorkflow {
         if error.requires_recovery_review() {
             let evidence = match &error {
                 SshRunError::RemoteRecoveryFailed {
-                    evidence: Some(evidence), ..
+                    evidence: Some(evidence),
+                    ..
                 }
                 | SshRunError::RemoteRecoveryAmbiguous {
-                    evidence: Some(evidence), ..
+                    evidence: Some(evidence),
+                    ..
                 } => evidence.clone(),
                 _ => empty_recovery_evidence(),
             };
@@ -1587,7 +1579,9 @@ impl RunWorkflow {
                     &journal,
                 )
             }
-            Ok(current) => CompletionReconciliation::reconcile(profile, inventory, &current, &journal),
+            Ok(current) => {
+                CompletionReconciliation::reconcile(profile, inventory, &current, &journal)
+            }
             Err(_) => CompletionReconciliation::unavailable(
                 profile,
                 inventory,
@@ -1670,7 +1664,8 @@ impl RunWorkflow {
             store.begin_run(&snapshot)?;
         }
         let inventory = SourceInventorySnapshot::from_inventory(plan.source_inventory());
-        let destination_inventory = SourceInventorySnapshot::from_inventory(plan.destination_inventory());
+        let destination_inventory =
+            SourceInventorySnapshot::from_inventory(plan.destination_inventory());
         store.record_source_inventory(run_id, &inventory)?;
         if confirmed.profile().mode() == crate::SyncMode::Mirror {
             store.record_destination_inventory(run_id, &destination_inventory)?;
@@ -1754,8 +1749,10 @@ impl RunWorkflow {
         F: Fn() -> bool,
     {
         let report = store.load_report(run_id)?;
-        if matches!(report.status(), RunReportStatus::Completed | RunReportStatus::ReviewCleared)
-        {
+        if matches!(
+            report.status(),
+            RunReportStatus::Completed | RunReportStatus::ReviewCleared
+        ) {
             return Err(WorkflowError::InvalidRun(
                 "only an incomplete, cancelled, interrupted, or review-needed run can be resumed"
                     .to_owned(),
@@ -1778,9 +1775,8 @@ impl RunWorkflow {
         } else {
             crate::PeerSide::from(profile.source())
         };
-        let expected_destination_volume_identity = report
-            .snapshot()
-            .volume_identity(source_side.opposite());
+        let expected_destination_volume_identity =
+            report.snapshot().volume_identity(source_side.opposite());
         let next_run_id = store.next_run_id()?;
         let mut authorize_replacement = Some(authorize_replacement);
         let lease = match self.acquire_precheck_with_expected_volumes(
@@ -1796,9 +1792,12 @@ impl RunWorkflow {
             Err(error) => {
                 let replacement_authorized = match &error {
                     WorkflowError::Precheck(PrecheckFailure::Blocked(blocked))
-                        if blocked.is_replacement_only() => authorize_replacement
-                        .take()
-                        .is_some_and(|authorize| authorize(blocked)),
+                        if blocked.is_replacement_only() =>
+                    {
+                        authorize_replacement
+                            .take()
+                            .is_some_and(|authorize| authorize(blocked))
+                    }
                     _ => false,
                 };
                 if replacement_authorized {
@@ -1944,11 +1943,8 @@ impl RunWorkflow {
         destination_volume_identity: Option<crate::VolumeIdentity>,
         authorizations: AuthorizationSnapshot,
     ) -> Result<(), WorkflowError> {
-        let (peer_a_volume_identity, peer_b_volume_identity) = orient_volume_identities(
-            profile,
-            source_volume_identity,
-            destination_volume_identity,
-        );
+        let (peer_a_volume_identity, peer_b_volume_identity) =
+            orient_volume_identities(profile, source_volume_identity, destination_volume_identity);
         let snapshot = RunSnapshot::from_profile_with_volume_identities(
             run_id,
             profile,
@@ -2063,12 +2059,14 @@ impl RunWorkflow {
                 crate::PeerSide::PeerA => inventory,
                 crate::PeerSide::PeerB => destination_inventory,
             };
-            let item = affected_inventory.item(deletion.relative_path()).ok_or_else(|| {
-                WorkflowError::InvalidRun(format!(
-                    "deletion result {:?} is outside the affected inventory",
-                    deletion.relative_path()
-                ))
-            })?;
+            let item = affected_inventory
+                .item(deletion.relative_path())
+                .ok_or_else(|| {
+                    WorkflowError::InvalidRun(format!(
+                        "deletion result {:?} is outside the affected inventory",
+                        deletion.relative_path()
+                    ))
+                })?;
             store.append_event(
                 run_id,
                 JournalEvent::Planned {
@@ -2077,8 +2075,7 @@ impl RunWorkflow {
                         deletion.relative_path().to_path_buf(),
                         PlanActionKind::RemoveDestination,
                         deletion.affected_peer(),
-                        (item.item_type() == crate::ItemType::RegularFile)
-                            .then_some(item.size()),
+                        (item.item_type() == crate::ItemType::RegularFile).then_some(item.size()),
                         PreActionState::new(
                             item.item_type(),
                             item.size(),
@@ -2093,7 +2090,10 @@ impl RunWorkflow {
             match deletion.outcome() {
                 crate::MirrorDeletionOutcome::Completed => {
                     let independently_verified = current.as_ref().is_some_and(|current| {
-                        current.source_inventory().item(deletion.relative_path()).is_none()
+                        current
+                            .source_inventory()
+                            .item(deletion.relative_path())
+                            .is_none()
                             && current
                                 .destination_inventory()
                                 .item(deletion.relative_path())
@@ -2167,17 +2167,16 @@ impl RunWorkflow {
                 };
                 (reconciliation, Some(current))
             }
-            Err(error) => {
-                (
-                    CompletionReconciliation::unavailable(profile, inventory, &journal, &error),
-                    None,
-                )
-            }
+            Err(error) => (
+                CompletionReconciliation::unavailable(profile, inventory, &journal, &error),
+                None,
+            ),
         };
         store.record_reconciliation(run_id, &reconciliation)?;
         if profile.mode() == crate::SyncMode::Mirror {
             if let Some(current) = current_analysis.as_ref() {
-                let current_peer_a = SourceInventorySnapshot::from_inventory(current.source_inventory());
+                let current_peer_a =
+                    SourceInventorySnapshot::from_inventory(current.source_inventory());
                 let current_peer_b =
                     SourceInventorySnapshot::from_inventory(current.destination_inventory());
                 let baseline = SyncBaseline::from_reconciled_inventories(
@@ -2237,7 +2236,11 @@ impl RunWorkflow {
         confirmed: &ConfirmedPlan,
         report: &RunReport,
     ) -> Result<(), WorkflowError> {
-        if confirmed.plan().specification().options().partial_transfer_policy()
+        if confirmed
+            .plan()
+            .specification()
+            .options()
+            .partial_transfer_policy()
             == crate::PartialTransferPolicy::KeepPartialForResume
             && report.status() == RunReportStatus::Completed
         {
@@ -2254,7 +2257,8 @@ impl RunWorkflow {
         profile: &crate::SyncProfile,
         report: &RunReport,
     ) -> Result<(), WorkflowError> {
-        if profile.options().partial_transfer_policy == crate::PartialTransferPolicy::KeepPartialForResume
+        if profile.options().partial_transfer_policy
+            == crate::PartialTransferPolicy::KeepPartialForResume
             && report.status() == RunReportStatus::Completed
         {
             for root in partial_cleanup_roots(profile) {
@@ -2370,7 +2374,13 @@ impl RunWorkflow {
                     },
                     |retry| retry_count = retry,
                 );
-                self.record_scheduler_retry_if_needed(run_id, retry_count, &result, retry_policy, store)?;
+                self.record_scheduler_retry_if_needed(
+                    run_id,
+                    retry_count,
+                    &result,
+                    retry_policy,
+                    store,
+                )?;
                 if let Some(error) = progress_error {
                     return self.record_journal_failure(
                         run_id,
@@ -2385,9 +2395,8 @@ impl RunWorkflow {
                         let evidence = match local_transfer_evidence(&replacement) {
                             Ok(evidence) => evidence,
                             Err(error) => {
-                                return self.record_journal_failure(
-                                    run_id, plan, action, error, store,
-                                )
+                                return self
+                                    .record_journal_failure(run_id, plan, action, error, store);
                             }
                         };
                         if let Err(error) = store.append_event(
@@ -2427,13 +2436,7 @@ impl RunWorkflow {
                         }
                         Ok(ActionDisposition::Continue)
                     }
-                    Err(error) => self.record_transfer_failure(
-                        run_id,
-                        plan,
-                        action,
-                        error,
-                        store,
-                    ),
+                    Err(error) => self.record_transfer_failure(run_id, plan, action, error, store),
                 }
             }
             PlanActionKind::RemoveSourceAfterVerification => {
@@ -2475,7 +2478,13 @@ impl RunWorkflow {
                     },
                     |retry| retry_count = retry,
                 );
-                self.record_scheduler_retry_if_needed(run_id, retry_count, &result, retry_policy, store)?;
+                self.record_scheduler_retry_if_needed(
+                    run_id,
+                    retry_count,
+                    &result,
+                    retry_policy,
+                    store,
+                )?;
                 if let Some(error) = progress_error {
                     return self.record_journal_failure(
                         run_id,
@@ -2486,23 +2495,15 @@ impl RunWorkflow {
                     );
                 }
                 match result {
-                    Ok(replacement) => {
-                        self.settle_source_removal(
-                            run_id,
-                            plan,
-                            action,
-                            replacement,
-                            should_cancel,
-                            store,
-                        )
-                    }
-                    Err(error) => self.record_transfer_failure(
+                    Ok(replacement) => self.settle_source_removal(
                         run_id,
                         plan,
                         action,
-                        error,
+                        replacement,
+                        should_cancel,
                         store,
                     ),
+                    Err(error) => self.record_transfer_failure(run_id, plan, action, error, store),
                 }
             }
             PlanActionKind::RemoveDestination => {
@@ -2647,7 +2648,10 @@ impl RunWorkflow {
         error: TransferError,
         store: &mut RunEvidenceStore,
     ) -> Result<ActionDisposition, WorkflowError> {
-        if matches!(error, TransferError::Replacement(ReplacementError::Cancelled)) {
+        if matches!(
+            error,
+            TransferError::Replacement(ReplacementError::Cancelled)
+        ) {
             store.append_event(
                 run_id,
                 JournalEvent::Cancelled {
@@ -2816,7 +2820,10 @@ fn unattended_block_reason(profile: &crate::SyncProfile, error: &WorkflowError) 
             (peer.name(), format!("{:?}", peer.root()))
         }
     };
-    if matches!(error, WorkflowError::Precheck(PrecheckFailure::ScopeLocked(_))) {
+    if matches!(
+        error,
+        WorkflowError::Precheck(PrecheckFailure::ScopeLocked(_))
+    ) {
         format!(
             "Scheduled Run skipped before mutation for Sync Profile '{}' for {peer} scope {scope}: {} Next action: {}",
             profile.name(),
@@ -2885,7 +2892,9 @@ fn validate_ssh_permits(
 ) -> Result<(), WorkflowError> {
     precheck
         .validate_for(peer, credential, host_permit, request)
-        .map_err(|error| WorkflowError::InvalidRun(format!("SSH precheck permit is invalid: {error}")))
+        .map_err(|error| {
+            WorkflowError::InvalidRun(format!("SSH precheck permit is invalid: {error}"))
+        })
 }
 
 fn ssh_source_item<'a>(
@@ -2999,8 +3008,7 @@ where
                 mirror_resolution_outcome(result.outcome()),
                 if matches!(
                     action.resolution(),
-                    ConflictResolution::PreserveBoth
-                        | ConflictResolution::RenamePreserveForReview
+                    ConflictResolution::PreserveBoth | ConflictResolution::RenamePreserveForReview
                 ) {
                     MirrorResolutionReviewState::ReviewLater
                 } else {
@@ -3121,13 +3129,13 @@ where
             .map_err(|_| ActionReason::InterruptedBoundary)
     }
 
-    fn start(&mut self, action: &ConflictResolutionAction) -> Result<crate::ActionId, ActionReason> {
+    fn start(
+        &mut self,
+        action: &ConflictResolutionAction,
+    ) -> Result<crate::ActionId, ActionReason> {
         let action_id = self.action_id(action);
         self.store
-            .append_event(
-                self.run_id,
-                JournalEvent::Started { action_id },
-            )
+            .append_event(self.run_id, JournalEvent::Started { action_id })
             .map_err(|_| ActionReason::InterruptedBoundary)?;
         Ok(action_id)
     }
@@ -3195,10 +3203,7 @@ where
     ) -> Result<(), ActionReason> {
         let action_id = self.start(action)?;
         self.store
-            .append_event(
-                self.run_id,
-                JournalEvent::Deferred { action_id },
-            )
+            .append_event(self.run_id, JournalEvent::Deferred { action_id })
             .map_err(|_| ActionReason::InterruptedBoundary)
     }
 
@@ -3209,10 +3214,7 @@ where
     ) -> Result<(), ActionReason> {
         let action_id = self.action_id(action);
         self.store
-            .append_event(
-                self.run_id,
-                JournalEvent::Cancelled { action_id },
-            )
+            .append_event(self.run_id, JournalEvent::Cancelled { action_id })
             .map_err(|_| ActionReason::InterruptedBoundary)
     }
 }
@@ -3280,10 +3282,7 @@ fn record_resolution_setup_failure(
         if action.resolution() == ConflictResolution::Defer {
             store.append_event(run_id, JournalEvent::Deferred { action_id })?;
         } else {
-            store.append_event(
-                run_id,
-                JournalEvent::Unresolved { action_id, reason },
-            )?;
+            store.append_event(run_id, JournalEvent::Unresolved { action_id, reason })?;
         }
     }
     Ok(())
@@ -3449,7 +3448,17 @@ fn observe_content(path: &Path) -> (bool, Option<u64>, Option<[u8; 32]>) {
 }
 
 fn empty_recovery_evidence() -> RecoveryEvidence {
-    RecoveryEvidence::new(current_unix_nanos(), None, false, false, false, None, None, None, None)
+    RecoveryEvidence::new(
+        current_unix_nanos(),
+        None,
+        false,
+        false,
+        false,
+        None,
+        None,
+        None,
+        None,
+    )
 }
 
 fn current_unix_nanos() -> i64 {
@@ -3485,10 +3494,7 @@ fn orient_volume_identities(
     profile: &crate::SyncProfile,
     source_volume_identity: Option<crate::VolumeIdentity>,
     destination_volume_identity: Option<crate::VolumeIdentity>,
-) -> (
-    Option<crate::VolumeIdentity>,
-    Option<crate::VolumeIdentity>,
-) {
+) -> (Option<crate::VolumeIdentity>, Option<crate::VolumeIdentity>) {
     if profile.mode() == crate::SyncMode::Mirror {
         return (source_volume_identity, destination_volume_identity);
     }
@@ -3500,10 +3506,7 @@ fn orient_volume_identities(
 
 fn blocked_volume_identities(
     error: &WorkflowError,
-) -> (
-    Option<crate::VolumeIdentity>,
-    Option<crate::VolumeIdentity>,
-) {
+) -> (Option<crate::VolumeIdentity>, Option<crate::VolumeIdentity>) {
     match error {
         WorkflowError::Precheck(PrecheckFailure::Blocked(blocked)) => (
             blocked.source_volume_identity(),
@@ -3535,36 +3538,32 @@ mod tests {
         fs,
         path::{Path, PathBuf},
         sync::{
-            atomic::{AtomicBool, AtomicUsize, Ordering},
             Arc,
+            atomic::{AtomicBool, AtomicUsize, Ordering},
         },
     };
 
     #[cfg(unix)]
     use std::os::unix::{
         ffi::OsStrExt,
-        fs::{symlink, PermissionsExt},
+        fs::{PermissionsExt, symlink},
     };
 
     use super::RunWorkflow;
     use crate::{
-        ActionOutcome, ActionReason, AuthorizationSnapshot, ContentProof, DeletionMethod,
-        DestinationNamingPolicy, FreshAnalysis, ItemMetadata,
-        ItemType, JournalEvent, OneWaySource, Peer, PeerSide, PlanActionKind, PlanRecord,
-        PreActionState, ProcessError, RecoveryEvidence, RecoveryMethod, RetryPolicy,
-        LocalPrecheckProbe, PartialTransferPolicy, PeerScope, PeerScopeLockRegistry,
-        PrecheckFailure, PrecheckProbe,
-        MirrorDeletionChoice, MirrorDeletionDecision, RunEvidenceStore, RunId, RunReportStatus,
-        RunSnapshot, ScopeLockOwner, SourceInventorySnapshot, SyncMode, SyncOptions,
-        SyncProfile, SshAuthentication, SshHostFingerprint, SshHostIdentityError,
-        SshHostIdentityProbe, SshHostTrustController, SshPeer, SshRemotePrecheck,
-        SshRemotePrecheckProbe, RemotePrecheckObservation, RemotePrecheckRequest,
-        AccessSnapshot, RemoteRsyncCapability, RemoteSha256Capability, RemoteTrashCapability,
-        ResolvedSshCredential, SshRecoveryBoundary, SshRunBackend, SshRunError,
-        SshTransferBoundary,
-        VerificationError,
-        WorkflowError,
-        SshMetadataProof, SshTransferEvidence, SshTransferRequest,
+        AccessSnapshot, ActionOutcome, ActionReason, AuthorizationSnapshot, ContentProof,
+        DeletionMethod, DestinationNamingPolicy, FreshAnalysis, ItemMetadata, ItemType,
+        JournalEvent, LocalPrecheckProbe, MirrorDeletionChoice, MirrorDeletionDecision,
+        OneWaySource, PartialTransferPolicy, Peer, PeerScope, PeerScopeLockRegistry, PeerSide,
+        PlanActionKind, PlanRecord, PreActionState, PrecheckFailure, PrecheckProbe, ProcessError,
+        RecoveryEvidence, RecoveryMethod, RemotePrecheckObservation, RemotePrecheckRequest,
+        RemoteRsyncCapability, RemoteSha256Capability, RemoteTrashCapability,
+        ResolvedSshCredential, RetryPolicy, RunEvidenceStore, RunId, RunReportStatus, RunSnapshot,
+        ScopeLockOwner, SourceInventorySnapshot, SshAuthentication, SshHostFingerprint,
+        SshHostIdentityError, SshHostIdentityProbe, SshHostTrustController, SshMetadataProof,
+        SshPeer, SshRecoveryBoundary, SshRemotePrecheck, SshRemotePrecheckProbe, SshRunBackend,
+        SshRunError, SshTransferBoundary, SshTransferEvidence, SshTransferRequest, SyncMode,
+        SyncOptions, SyncProfile, VerificationError, WorkflowError,
     };
 
     static NEXT_FIXTURE: AtomicUsize = AtomicUsize::new(1);
@@ -3649,20 +3648,22 @@ mod tests {
             bandwidth_limit_kib_per_second: None,
         });
 
-        let error = super::validate_unattended_authorizations(
-            &profile,
-            AuthorizationSnapshot::default(),
-        )
-        .expect_err("scheduled Safe Delete must require explicit authorization");
+        let error =
+            super::validate_unattended_authorizations(&profile, AuthorizationSnapshot::default())
+                .expect_err("scheduled Safe Delete must require explicit authorization");
 
-        assert!(error
-            .to_string()
-            .contains("scheduled destructive actions require explicit unattended authorization"));
-        assert!(super::validate_unattended_authorizations(
-            &profile,
-            AuthorizationSnapshot::new(true, false),
-        )
-        .is_ok());
+        assert!(
+            error.to_string().contains(
+                "scheduled destructive actions require explicit unattended authorization"
+            )
+        );
+        assert!(
+            super::validate_unattended_authorizations(
+                &profile,
+                AuthorizationSnapshot::new(true, false),
+            )
+            .is_ok()
+        );
     }
 
     #[test]
@@ -3670,7 +3671,10 @@ mod tests {
         let fixture = Fixture::new();
         fs::create_dir_all(fixture.source()).expect("source");
         fs::create_dir_all(fixture.destination()).expect("destination");
-        write_file(&fixture.source().join("confirmed.txt"), b"manual permanent proof");
+        write_file(
+            &fixture.source().join("confirmed.txt"),
+            b"manual permanent proof",
+        );
         let profile = fixture.profile().with_options(SyncOptions {
             safe_delete: true,
             destination_cleanup: false,
@@ -3724,23 +3728,19 @@ mod tests {
         let host_permit = trust
             .pre_mutation_permit(&ssh, &host_probe)
             .expect("approved host permit");
-        let (_, request) = RemotePrecheckRequest::from_profile(&profile)
-            .expect("remote precheck request");
+        let (_, request) =
+            RemotePrecheckRequest::from_profile(&profile).expect("remote precheck request");
         let backend = FakeSshBackend::new(fixture.remote());
-        let precheck = SshRemotePrecheck::check(
-            &ssh,
-            &credential,
-            &host_permit,
-            &request,
-            &backend,
-        )
-        .expect("remote precheck observation")
-        .require_passed()
-        .expect("remote precheck should pass before identity refresh");
+        let precheck =
+            SshRemotePrecheck::check(&ssh, &credential, &host_permit, &request, &backend)
+                .expect("remote precheck observation")
+                .require_passed()
+                .expect("remote precheck should pass before identity refresh");
         let mut store = RunEvidenceStore::open_in_memory().expect("store");
         let run_id = RunId::new(7001);
-        let snapshot = RunSnapshot::from_profile(run_id, &profile, AuthorizationSnapshot::default())
-            .expect("snapshot");
+        let snapshot =
+            RunSnapshot::from_profile(run_id, &profile, AuthorizationSnapshot::default())
+                .expect("snapshot");
         store.begin_run(&snapshot).expect("run report");
 
         let error = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
@@ -3759,10 +3759,12 @@ mod tests {
         assert!(error.to_string().contains("host fingerprint changed"));
         let report = store.load_report(run_id).expect("blocked report");
         assert_eq!(report.status(), RunReportStatus::Blocked);
-        assert!(report
-            .blocked_reason()
-            .expect("blocked reason")
-            .contains("Next action:"));
+        assert!(
+            report
+                .blocked_reason()
+                .expect("blocked reason")
+                .contains("Next action:")
+        );
         assert_eq!(backend.calls.load(Ordering::Relaxed), 0);
     }
 
@@ -3935,16 +3937,18 @@ mod tests {
             let _rsync = request
                 .rsync_invocation()
                 .map_err(|_| SshRunError::InvalidOperation)?;
-            if !_rsync.arguments().iter().any(|argument| {
-                argument.to_string_lossy().starts_with("--rsh=ssh ")
-            }) {
+            if !_rsync
+                .arguments()
+                .iter()
+                .any(|argument| argument.to_string_lossy().starts_with("--rsh=ssh "))
+            {
                 return Err(SshRunError::InvalidOperation);
             }
-            if !_rsync.arguments().iter().any(|argument| {
-                argument
-                    .to_string_lossy()
-                    .contains(".syncplus-temporary-")
-            }) {
+            if !_rsync
+                .arguments()
+                .iter()
+                .any(|argument| argument.to_string_lossy().contains(".syncplus-temporary-"))
+            {
                 return Err(SshRunError::InvalidOperation);
             }
             let _helper = request
@@ -3990,17 +3994,18 @@ mod tests {
             } else {
                 request.previous_destination().to_path_buf()
             };
-            let source_proof = ContentProof::from_path(&source)
-                .map_err(|_| SshRunError::SourceChanged)?;
+            let source_proof =
+                ContentProof::from_path(&source).map_err(|_| SshRunError::SourceChanged)?;
             let source_identity = file_identity(&source).ok_or(SshRunError::SourceChanged)?;
             if let Some(parent) = temporary.parent() {
                 fs::create_dir_all(parent).map_err(|_| SshRunError::RemoteUnavailable)?;
             }
             fs::copy(&source, &temporary).map_err(|_| SshRunError::RemoteUnavailable)?;
-            let temporary_proof = ContentProof::from_path(&temporary)
-                .map_err(|_| SshRunError::RemoteVerificationUnavailable {
+            let temporary_proof = ContentProof::from_path(&temporary).map_err(|_| {
+                SshRunError::RemoteVerificationUnavailable {
                     boundary: SshTransferBoundary::TemporaryDestination,
-                })?;
+                }
+            })?;
             if destination.exists() {
                 fs::rename(&destination, &previous).map_err(|_| SshRunError::Disconnected {
                     boundary: SshTransferBoundary::DestinationInstalled,
@@ -4009,13 +4014,15 @@ mod tests {
             fs::rename(&temporary, &destination).map_err(|_| SshRunError::Disconnected {
                 boundary: SshTransferBoundary::DestinationInstalled,
             })?;
-            let destination_proof = ContentProof::from_path(&destination)
-                .map_err(|_| SshRunError::RemoteVerificationUnavailable {
+            let destination_proof = ContentProof::from_path(&destination).map_err(|_| {
+                SshRunError::RemoteVerificationUnavailable {
                     boundary: SshTransferBoundary::DestinationInstalled,
-                })?;
-            let stable_source_proof = ContentProof::from_path(&source)
-                .map_err(|_| SshRunError::SourceChanged)?;
-            let stable_source_identity = file_identity(&source).ok_or(SshRunError::SourceChanged)?;
+                }
+            })?;
+            let stable_source_proof =
+                ContentProof::from_path(&source).map_err(|_| SshRunError::SourceChanged)?;
+            let stable_source_identity =
+                file_identity(&source).ok_or(SshRunError::SourceChanged)?;
             if stable_source_proof != source_proof || stable_source_identity != source_identity {
                 return Err(SshRunError::SourceChanged);
             }
@@ -4065,9 +4072,10 @@ mod tests {
             let source_identity = transfer
                 .source_identity()
                 .ok_or(SshRunError::InvalidOperation)?;
-            let current_source_proof = ContentProof::from_path(&source)
-                .map_err(|_| SshRunError::SourceChanged)?;
-            let current_source_identity = file_identity(&source).ok_or(SshRunError::SourceChanged)?;
+            let current_source_proof =
+                ContentProof::from_path(&source).map_err(|_| SshRunError::SourceChanged)?;
+            let current_source_identity =
+                file_identity(&source).ok_or(SshRunError::SourceChanged)?;
             if current_source_proof != source_proof || current_source_identity != source_identity {
                 return Err(SshRunError::SourceChanged);
             }
@@ -4095,14 +4103,15 @@ mod tests {
             if let Some(parent) = recovery.parent() {
                 fs::create_dir_all(parent).map_err(|_| SshRunError::RemoteUnavailable)?;
             }
-            provenance
-                .write_sidecar_for(&recovery)
-                .map_err(|_| SshRunError::RemoteRecoveryFailed {
+            provenance.write_sidecar_for(&recovery).map_err(|_| {
+                SshRunError::RemoteRecoveryFailed {
                     boundary: SshRecoveryBoundary::BeforeRecovery,
                     evidence: None,
-                })?;
+                }
+            })?;
             if let Err(_error) = fs::rename(&source, &recovery) {
-                let _ = fs::remove_file(crate::RecoveryProvenance::sidecar_path(&recovery).unwrap());
+                let _ =
+                    fs::remove_file(crate::RecoveryProvenance::sidecar_path(&recovery).unwrap());
                 return Err(SshRunError::RemoteRecoveryFailed {
                     boundary: SshRecoveryBoundary::BeforeRecovery,
                     evidence: None,
@@ -4112,7 +4121,9 @@ mod tests {
                 Ok(proof) => proof,
                 Err(_) => {
                     let restored = fs::rename(&recovery, &source).is_ok();
-                    let _ = fs::remove_file(crate::RecoveryProvenance::sidecar_path(&recovery).unwrap());
+                    let _ = fs::remove_file(
+                        crate::RecoveryProvenance::sidecar_path(&recovery).unwrap(),
+                    );
                     return Err(if restored {
                         SshRunError::RemoteRecoveryFailed {
                             boundary: SshRecoveryBoundary::RecoveryStarted,
@@ -4153,8 +4164,19 @@ mod tests {
         )
         .expect("SSH fixture should be valid");
         let profile = SyncProfile::new(
-            if source_is_remote { "SSH pull" } else { "SSH push" },
-            Peer::new("local", if source_is_remote { fixture.destination() } else { fixture.source() }),
+            if source_is_remote {
+                "SSH pull"
+            } else {
+                "SSH push"
+            },
+            Peer::new(
+                "local",
+                if source_is_remote {
+                    fixture.destination()
+                } else {
+                    fixture.source()
+                },
+            ),
             Peer::from_ssh("SSH peer", ssh.clone()),
         )
         .with_source(if source_is_remote {
@@ -4165,9 +4187,7 @@ mod tests {
         (profile, ssh)
     }
 
-    fn ssh_safe_delete_profile(
-        fixture: &Fixture,
-    ) -> (SyncProfile, SshPeer) {
+    fn ssh_safe_delete_profile(fixture: &Fixture) -> (SyncProfile, SshPeer) {
         let (profile, ssh) = ssh_profile(fixture, true);
         (
             profile.with_options(SyncOptions {
@@ -4186,7 +4206,11 @@ mod tests {
     fn ssh_permits(
         profile: &SyncProfile,
         ssh: &SshPeer,
-    ) -> (ResolvedSshCredential, crate::SshHostTrustPermit, crate::RemotePrecheckPermit) {
+    ) -> (
+        ResolvedSshCredential,
+        crate::SshHostTrustPermit,
+        crate::RemotePrecheckPermit,
+    ) {
         ssh_permits_with_trash(profile, ssh, false)
     }
 
@@ -4194,7 +4218,11 @@ mod tests {
         profile: &SyncProfile,
         ssh: &SshPeer,
         remote_trash: bool,
-    ) -> (ResolvedSshCredential, crate::SshHostTrustPermit, crate::RemotePrecheckPermit) {
+    ) -> (
+        ResolvedSshCredential,
+        crate::SshHostTrustPermit,
+        crate::RemotePrecheckPermit,
+    ) {
         let credential = ResolvedSshCredential::Agent;
         let mut controller = SshHostTrustController::new(
             RunEvidenceStore::open_in_memory().expect("host trust store"),
@@ -4272,11 +4300,24 @@ mod tests {
             )
             .expect("a first Mirror run should transfer both one-sided items");
 
-        assert_eq!(report.status(), RunReportStatus::Completed, "report: {report:?}");
-        assert_eq!(fs::read(fixture.destination().join("from-a.txt")).unwrap(), b"from A");
-        assert_eq!(fs::read(fixture.source().join("from-b.txt")).unwrap(), b"from B");
+        assert_eq!(
+            report.status(),
+            RunReportStatus::Completed,
+            "report: {report:?}"
+        );
+        assert_eq!(
+            fs::read(fixture.destination().join("from-a.txt")).unwrap(),
+            b"from A"
+        );
+        assert_eq!(
+            fs::read(fixture.source().join("from-b.txt")).unwrap(),
+            b"from B"
+        );
         assert_eq!(report.peer_a_inventory().unwrap().peer_name(), "source");
-        assert_eq!(report.peer_b_inventory().unwrap().peer_name(), "destination");
+        assert_eq!(
+            report.peer_b_inventory().unwrap().peer_name(),
+            "destination"
+        );
         let baseline = store
             .load_mirror_baseline(profile.name())
             .expect("the Mirror baseline should load")
@@ -4294,7 +4335,10 @@ mod tests {
             .expect("Peer A action should be in the report");
         assert_eq!(from_a.affected_side(), PeerSide::PeerA);
         assert_eq!(from_a.source_path(), fixture.source().join("from-a.txt"));
-        assert_eq!(from_a.destination_path(), fixture.destination().join("from-a.txt"));
+        assert_eq!(
+            from_a.destination_path(),
+            fixture.destination().join("from-a.txt")
+        );
         assert!(from_a.consequence().contains("Peer A"));
     }
 
@@ -4319,7 +4363,11 @@ mod tests {
             )
             .expect("partial Mirror execution should return its report");
 
-        assert_eq!(report.status(), RunReportStatus::RecoveryReview, "report: {report:?}");
+        assert_eq!(
+            report.status(),
+            RunReportStatus::RecoveryReview,
+            "report: {report:?}"
+        );
         assert!(report.items().iter().any(|item| {
             item.relative_path() == Path::new("a.txt")
                 && matches!(item.outcome(), ActionOutcome::RecoveryReview(_))
@@ -4328,10 +4376,12 @@ mod tests {
             item.relative_path() == Path::new("b.txt")
                 && matches!(item.outcome(), ActionOutcome::Cancelled)
         }));
-        assert!(report
-            .reconciliation()
-            .expect("partial Mirror reconciliation")
-            .requires_review());
+        assert!(
+            report
+                .reconciliation()
+                .expect("partial Mirror reconciliation")
+                .requires_review()
+        );
         assert!(!report.can_mark_review_cleared());
         assert!(fixture.source().join("a.txt").exists());
         assert_eq!(
@@ -4383,9 +4433,12 @@ mod tests {
             .expect("confirmed counterpart deletion should be applied");
 
         let run_id = RunId::new(2);
-        let snapshot = RunSnapshot::from_profile(run_id, &profile, AuthorizationSnapshot::default())
-            .expect("deletion run snapshot");
-        store.begin_run(&snapshot).expect("deletion run should begin");
+        let snapshot =
+            RunSnapshot::from_profile(run_id, &profile, AuthorizationSnapshot::default())
+                .expect("deletion run snapshot");
+        store
+            .begin_run(&snapshot)
+            .expect("deletion run should begin");
         store
             .record_source_inventory(run_id, &current_a)
             .expect("Peer A inventory should persist");
@@ -4404,15 +4457,21 @@ mod tests {
             )
             .expect("deletion result should reconcile through the workflow");
 
-        assert_eq!(report.status(), RunReportStatus::Completed, "report: {report:?}");
+        assert_eq!(
+            report.status(),
+            RunReportStatus::Completed,
+            "report: {report:?}"
+        );
         assert!(report.reconciliation().unwrap().findings().is_empty());
         assert!(report.can_mark_review_cleared());
-        assert!(store
-            .load_mirror_baseline(profile.name())
-            .unwrap()
-            .unwrap()
-            .item("gone.txt")
-            .is_some());
+        assert!(
+            store
+                .load_mirror_baseline(profile.name())
+                .unwrap()
+                .unwrap()
+                .item("gone.txt")
+                .is_some()
+        );
     }
 
     #[cfg(unix)]
@@ -4442,14 +4501,22 @@ mod tests {
             )
             .expect("essential item types should transfer");
 
-        assert_eq!(report.status(), RunReportStatus::Completed, "report: {report:?}");
-        assert!(fs::metadata(fixture.destination().join("empty"))
-            .expect("empty directory should transfer")
-            .is_dir());
-        assert!(fs::read_dir(fixture.destination().join("empty"))
-            .expect("transferred empty directory should be readable")
-            .next()
-            .is_none());
+        assert_eq!(
+            report.status(),
+            RunReportStatus::Completed,
+            "report: {report:?}"
+        );
+        assert!(
+            fs::metadata(fixture.destination().join("empty"))
+                .expect("empty directory should transfer")
+                .is_dir()
+        );
+        assert!(
+            fs::read_dir(fixture.destination().join("empty"))
+                .expect("transferred empty directory should be readable")
+                .next()
+                .is_none()
+        );
         assert_eq!(
             fs::symlink_metadata(fixture.destination().join("run-link"))
                 .expect("symlink should transfer")
@@ -4512,7 +4579,10 @@ mod tests {
         let fixture = Fixture::new();
         write_file(&fixture.source().join("folder/keep.txt"), b"keep");
         write_file(&fixture.source().join("folder/skip.tmp"), b"skip");
-        write_file(&fixture.destination().join("folder/skip.tmp"), b"existing skip");
+        write_file(
+            &fixture.destination().join("folder/skip.tmp"),
+            b"existing skip",
+        );
         let profile = fixture.profile().with_exclusion("*.tmp");
         let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
 
@@ -4563,18 +4633,26 @@ mod tests {
             )
             .expect("unsupported items should produce a reviewable report");
 
-        assert_eq!(report.status(), RunReportStatus::CompletedWithReviewRequired);
-        assert!(special.exists(), "unsupported source item must be preserved");
+        assert_eq!(
+            report.status(),
+            RunReportStatus::CompletedWithReviewRequired
+        );
+        assert!(
+            special.exists(),
+            "unsupported source item must be preserved"
+        );
         assert!(!fixture.destination().join("named-pipe").exists());
-        assert!(report
-            .reconciliation()
-            .expect("reconciliation should be persisted")
-            .findings()
-            .iter()
-            .any(|finding| {
-                finding.relative_path() == Path::new("named-pipe")
-                    && finding.kind() == crate::ReconciliationFindingKind::Unverifiable
-            }));
+        assert!(
+            report
+                .reconciliation()
+                .expect("reconciliation should be persisted")
+                .findings()
+                .iter()
+                .any(|finding| {
+                    finding.relative_path() == Path::new("named-pipe")
+                        && finding.kind() == crate::ReconciliationFindingKind::Unverifiable
+                })
+        );
     }
 
     #[cfg(unix)]
@@ -4610,10 +4688,12 @@ mod tests {
         assert!(!fixture.source().join("link.txt").exists());
         assert!(fixture.root.join("target.txt").exists());
         let recovered = trash.join("link.txt");
-        assert!(fs::symlink_metadata(&recovered)
-            .expect("recovered symlink should exist")
-            .file_type()
-            .is_symlink());
+        assert!(
+            fs::symlink_metadata(&recovered)
+                .expect("recovered symlink should exist")
+                .file_type()
+                .is_symlink()
+        );
         assert_eq!(
             fs::read_link(recovered).expect("recovered symlink target"),
             PathBuf::from("../target.txt")
@@ -4652,7 +4732,10 @@ mod tests {
         let held = registry
             .acquire(
                 ScopeLockOwner::new("other profile", RunId::new(99)),
-                [PeerScope::new(fixture.source()), PeerScope::new(fixture.destination())],
+                [
+                    PeerScope::new(fixture.source()),
+                    PeerScope::new(fixture.destination()),
+                ],
             )
             .expect("fixture lock should be acquired");
         let workflow = RunWorkflow::with_scope_lock_registry(
@@ -4723,7 +4806,9 @@ mod tests {
 
         drop(store);
         let reopened = RunEvidenceStore::open(&fixture.database()).expect("reopen evidence store");
-        let persisted = reopened.load_report(RunId::new(1)).expect("persisted report");
+        let persisted = reopened
+            .load_report(RunId::new(1))
+            .expect("persisted report");
         assert!(persisted.items()[0].journal().transfer_evidence().is_some());
     }
 
@@ -4748,7 +4833,10 @@ mod tests {
             )
             .expect_err("the injected journal failure must be surfaced");
         assert!(matches!(error, super::WorkflowError::Storage(_)));
-        assert!(destination.is_file(), "the filesystem operation already happened");
+        assert!(
+            destination.is_file(),
+            "the filesystem operation already happened"
+        );
         assert!(source.is_file(), "the source must remain preserved");
 
         let report = store
@@ -4850,7 +4938,10 @@ mod tests {
             )
             .expect_err("the SQLite boundary failure must be surfaced");
         assert!(matches!(error, super::WorkflowError::Storage(_)));
-        assert!(destination.is_file(), "the filesystem operation already happened");
+        assert!(
+            destination.is_file(),
+            "the filesystem operation already happened"
+        );
 
         let report = store
             .load_report(RunId::new(1))
@@ -4890,7 +4981,9 @@ mod tests {
         write_file(&destination, b"previous destination");
 
         let analysis = FreshAnalysis::analyze(&fixture.profile()).expect("fresh analysis");
-        let confirmed = analysis.confirm(&fixture.profile()).expect("confirmed analysis");
+        let confirmed = analysis
+            .confirm(&fixture.profile())
+            .expect("confirmed analysis");
         let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
         let calls = AtomicUsize::new(0);
         let report = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
@@ -4911,18 +5004,23 @@ mod tests {
             report.items()[0].outcome(),
             ActionOutcome::Cancelled
         ));
-        assert_eq!(fs::read(&source).expect("source should remain"), vec![0x5a; 32 * 1024 * 1024]);
+        assert_eq!(
+            fs::read(&source).expect("source should remain"),
+            vec![0x5a; 32 * 1024 * 1024]
+        );
         assert_eq!(
             fs::read(&destination).expect("previous destination should remain"),
             b"previous destination"
         );
-        assert!(!fs::read_dir(fixture.destination())
-            .expect("destination should be readable")
-            .any(|entry| entry
-                .expect("directory entry")
-                .file_name()
-                .to_string_lossy()
-                .starts_with(".syncplus-temporary-")));
+        assert!(
+            !fs::read_dir(fixture.destination())
+                .expect("destination should be readable")
+                .any(|entry| entry
+                    .expect("directory entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(".syncplus-temporary-"))
+        );
         assert!(calls.load(Ordering::Relaxed) >= 514);
     }
 
@@ -4960,8 +5058,15 @@ mod tests {
             )
             .expect("the confirmed Resolution Run should execute");
 
-        assert_eq!(report.status(), RunReportStatus::Completed, "report: {report:?}");
-        assert_eq!(fs::read(fixture.destination().join("conflict.txt")).unwrap(), b"peer A");
+        assert_eq!(
+            report.status(),
+            RunReportStatus::Completed,
+            "report: {report:?}"
+        );
+        assert_eq!(
+            fs::read(fixture.destination().join("conflict.txt")).unwrap(),
+            b"peer A"
+        );
         assert_eq!(report.mirror_resolutions().len(), 1);
         assert_eq!(
             report.mirror_resolutions()[0].outcome(),
@@ -5013,7 +5118,10 @@ mod tests {
             )
             .expect("ambiguous resolution should return its durable report");
 
-        assert_eq!(fs::read(fixture.destination().join("conflict.txt")).unwrap(), b"peer A");
+        assert_eq!(
+            fs::read(fixture.destination().join("conflict.txt")).unwrap(),
+            b"peer A"
+        );
         assert_eq!(report.status(), RunReportStatus::RecoveryReview);
         assert!(matches!(
             report.items()[0].outcome(),
@@ -5026,7 +5134,10 @@ mod tests {
         let fixture = Fixture::new();
         write_file(&fixture.source().join("conflict.txt"), b"peer A");
         write_file(&fixture.destination().join("conflict.txt"), b"peer B");
-        write_file(&fixture.destination().join("conflict (Peer A).txt"), b"occupied");
+        write_file(
+            &fixture.destination().join("conflict (Peer A).txt"),
+            b"occupied",
+        );
         let profile = fixture.profile().with_mode(SyncMode::Mirror);
         let resolution = crate::ResolutionRun::start(
             &profile,
@@ -5052,9 +5163,18 @@ mod tests {
             )
             .expect("preservation should complete without deleting either original");
 
-        assert_eq!(report.status(), RunReportStatus::CompletedWithReviewRequired);
-        assert_eq!(fs::read(fixture.source().join("conflict.txt")).unwrap(), b"peer A");
-        assert_eq!(fs::read(fixture.destination().join("conflict.txt")).unwrap(), b"peer B");
+        assert_eq!(
+            report.status(),
+            RunReportStatus::CompletedWithReviewRequired
+        );
+        assert_eq!(
+            fs::read(fixture.source().join("conflict.txt")).unwrap(),
+            b"peer A"
+        );
+        assert_eq!(
+            fs::read(fixture.destination().join("conflict.txt")).unwrap(),
+            b"peer B"
+        );
         assert_eq!(report.mirror_resolutions().len(), 2);
         assert!(report.mirror_resolutions().iter().all(|item| {
             item.review_state() == crate::MirrorResolutionReviewState::ReviewLater
@@ -5118,7 +5238,12 @@ mod tests {
             Some(Path::new("conflict (Peer A) (2).txt"))
         );
         assert_eq!(
-            fs::read(fixture.destination().join(peer_a_copy.generated_path().unwrap())).unwrap(),
+            fs::read(
+                fixture
+                    .destination()
+                    .join(peer_a_copy.generated_path().unwrap())
+            )
+            .unwrap(),
             b"peer A"
         );
     }
@@ -5153,7 +5278,10 @@ mod tests {
             )
             .expect("deferring does not require a file mutation");
 
-        assert_eq!(report.status(), RunReportStatus::CompletedWithReviewRequired);
+        assert_eq!(
+            report.status(),
+            RunReportStatus::CompletedWithReviewRequired
+        );
         assert_eq!(report.mirror_resolutions().len(), 1);
         assert_eq!(
             report.mirror_resolutions()[0].outcome(),
@@ -5188,30 +5316,34 @@ mod tests {
             )
             .expect("cancellation should produce a durable report");
         assert_eq!(cancelled.status(), RunReportStatus::Cancelled);
-        assert!(fs::read_dir(fixture.destination())
-            .expect("destination should be readable")
-            .any(|entry| {
-                entry
-                    .expect("directory entry")
-                    .file_name()
-                    .to_string_lossy()
-                    .starts_with(".syncplus-partial-")
-            }));
+        assert!(
+            fs::read_dir(fixture.destination())
+                .expect("destination should be readable")
+                .any(|entry| {
+                    entry
+                        .expect("directory entry")
+                        .file_name()
+                        .to_string_lossy()
+                        .starts_with(".syncplus-partial-")
+                })
+        );
 
         let resumed = workflow
             .resume(
                 RunId::new(1),
                 &LocalPrecheckProbe::default(),
                 |_| {
-                    assert!(fs::read_dir(fixture.destination())
-                        .expect("destination should be readable")
-                        .any(|entry| {
-                            entry
-                                .expect("directory entry")
-                                .file_name()
-                                .to_string_lossy()
-                                .starts_with(".syncplus-partial-")
-                        }));
+                    assert!(
+                        fs::read_dir(fixture.destination())
+                            .expect("destination should be readable")
+                            .any(|entry| {
+                                entry
+                                    .expect("directory entry")
+                                    .file_name()
+                                    .to_string_lossy()
+                                    .starts_with(".syncplus-partial-")
+                            })
+                    );
                     true
                 },
                 &mut store,
@@ -5220,16 +5352,21 @@ mod tests {
             .expect("resume should finish the retained partial transfer");
 
         assert_eq!(resumed.status(), RunReportStatus::Completed);
-        assert_eq!(fs::read(destination).expect("destination should be installed"), vec![0x2a; 32 * 1024 * 1024]);
-        assert!(!fs::read_dir(fixture.destination())
-            .expect("destination should be readable")
-            .any(|entry| {
-                entry
-                    .expect("directory entry")
-                    .file_name()
-                    .to_string_lossy()
-                    .starts_with(".syncplus-partial-")
-            }));
+        assert_eq!(
+            fs::read(destination).expect("destination should be installed"),
+            vec![0x2a; 32 * 1024 * 1024]
+        );
+        assert!(
+            !fs::read_dir(fixture.destination())
+                .expect("destination should be readable")
+                .any(|entry| {
+                    entry
+                        .expect("directory entry")
+                        .file_name()
+                        .to_string_lossy()
+                        .starts_with(".syncplus-partial-")
+                })
+        );
     }
 
     #[test]
@@ -5253,10 +5390,12 @@ mod tests {
 
         assert_eq!(report.status(), RunReportStatus::Cancelled);
         assert_eq!(report.items().len(), 2);
-        assert!(report
-            .items()
-            .iter()
-            .all(|item| matches!(item.outcome(), ActionOutcome::Cancelled)));
+        assert!(
+            report
+                .items()
+                .iter()
+                .all(|item| matches!(item.outcome(), ActionOutcome::Cancelled))
+        );
         assert!(!fixture.destination().join("a.txt").exists());
         assert!(!fixture.destination().join("b.txt").exists());
     }
@@ -5280,7 +5419,10 @@ mod tests {
             )
             .expect_err("three transient failures should stop at the bound");
 
-        assert!(matches!(error, crate::TransferError::Process(ProcessError::Io(_))));
+        assert!(matches!(
+            error,
+            crate::TransferError::Process(ProcessError::Io(_))
+        ));
         assert_eq!(attempts.load(Ordering::Relaxed), 3);
     }
 
@@ -5295,9 +5437,9 @@ mod tests {
                 &|| false,
                 move || {
                     operation_attempts.fetch_add(1, Ordering::Relaxed);
-                    Err(crate::TransferError::Replacement(crate::ReplacementError::Verification(
-                        VerificationError::HashMismatch,
-                    )))
+                    Err(crate::TransferError::Replacement(
+                        crate::ReplacementError::Verification(VerificationError::HashMismatch),
+                    ))
                 },
                 |_| {},
             )
@@ -5378,7 +5520,10 @@ mod tests {
             ActionOutcome::Completed
         ));
         assert!(!source.exists());
-        assert_eq!(fs::read(destination).expect("destination remains"), b"already installed");
+        assert_eq!(
+            fs::read(destination).expect("destination remains"),
+            b"already installed"
+        );
     }
 
     #[test]
@@ -5410,22 +5555,34 @@ mod tests {
             )
             .expect("an unresolved safety boundary should produce a report");
 
-        assert_eq!(blocked.status(), RunReportStatus::CompletedWithReviewRequired);
-        assert!(blocked
-            .reconciliation()
-            .expect("reconciliation should be persisted")
-            .findings()
-            .iter()
-            .any(|finding| {
-                finding.relative_path() == Path::new("critical.txt")
-                    && finding.kind() == crate::ReconciliationFindingKind::Unavailable
-            }));
+        assert_eq!(
+            blocked.status(),
+            RunReportStatus::CompletedWithReviewRequired
+        );
+        assert!(
+            blocked
+                .reconciliation()
+                .expect("reconciliation should be persisted")
+                .findings()
+                .iter()
+                .any(|finding| {
+                    finding.relative_path() == Path::new("critical.txt")
+                        && finding.kind() == crate::ReconciliationFindingKind::Unavailable
+                })
+        );
         assert!(!blocked.can_mark_review_cleared());
-        assert_eq!(fs::read(&source).expect("source must be preserved"), b"critical source");
-        assert_eq!(fs::read(&destination).expect("destination should be installed"), b"critical source");
+        assert_eq!(
+            fs::read(&source).expect("source must be preserved"),
+            b"critical source"
+        );
+        assert_eq!(
+            fs::read(&destination).expect("destination should be installed"),
+            b"critical source"
+        );
 
         drop(store);
-        let mut store = RunEvidenceStore::open(&fixture.database()).expect("reopened evidence store");
+        let mut store =
+            RunEvidenceStore::open(&fixture.database()).expect("reopened evidence store");
         let persisted_inventory = store
             .load_source_inventory(RunId::new(1))
             .expect("Source Inventory should survive restart");
@@ -5433,7 +5590,10 @@ mod tests {
         let persisted = store
             .load_report(RunId::new(1))
             .expect("reconciliation should survive restart");
-        assert_eq!(persisted.status(), RunReportStatus::CompletedWithReviewRequired);
+        assert_eq!(
+            persisted.status(),
+            RunReportStatus::CompletedWithReviewRequired
+        );
         assert!(persisted.reconciliation().is_some());
 
         fs::remove_file(&recovery_path).expect("unavailable recovery path should be removable");
@@ -5457,7 +5617,10 @@ mod tests {
             crate::SourceDrainStatus::Drained
         );
         assert!(!source.exists());
-        assert_eq!(fs::read(destination).expect("destination should remain"), b"critical source");
+        assert_eq!(
+            fs::read(destination).expect("destination should remain"),
+            b"critical source"
+        );
     }
 
     #[test]
@@ -5468,12 +5631,9 @@ mod tests {
         fs::create_dir_all(fixture.destination()).expect("destination should be creatable");
         let profile = fixture.profile();
         let run_id = RunId::new(1);
-        let snapshot = crate::RunSnapshot::from_profile(
-            run_id,
-            &profile,
-            AuthorizationSnapshot::default(),
-        )
-        .expect("snapshot");
+        let snapshot =
+            crate::RunSnapshot::from_profile(run_id, &profile, AuthorizationSnapshot::default())
+                .expect("snapshot");
         let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
         store.begin_run(&snapshot).expect("persist snapshot");
         store
@@ -5494,7 +5654,15 @@ mod tests {
                     action_id: 1,
                     reason: crate::ActionReason::InterruptedBoundary,
                     evidence: RecoveryEvidence::new(
-                        1, None, true, false, false, Some(13), None, None, None,
+                        1,
+                        None,
+                        true,
+                        false,
+                        false,
+                        Some(13),
+                        None,
+                        None,
+                        None,
                     ),
                 },
             )
@@ -5567,13 +5735,7 @@ mod tests {
             .expect("start interrupted action");
 
         let resumed = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
-            .resume(
-                RunId::new(1),
-                &probe,
-                |_| true,
-                &mut store,
-                || false,
-            )
+            .resume(RunId::new(1), &probe, |_| true, &mut store, || false)
             .expect("resume should create a fresh run");
 
         assert_eq!(resumed.run_id(), RunId::new(2));
@@ -5581,10 +5743,16 @@ mod tests {
         assert_eq!(resumed.items().len(), 1);
         assert_eq!(resumed.items()[0].relative_path(), Path::new("b.txt"));
         assert!(matches!(
-            store.load_report(RunId::new(1)).expect("old report").status(),
+            store
+                .load_report(RunId::new(1))
+                .expect("old report")
+                .status(),
             RunReportStatus::Interrupted
         ));
-        assert_eq!(fs::read(fixture.destination().join("b.txt")).expect("b destination"), b"remaining work");
+        assert_eq!(
+            fs::read(fixture.destination().join("b.txt")).expect("b destination"),
+            b"remaining work"
+        );
     }
 
     #[test]
@@ -5592,7 +5760,10 @@ mod tests {
         let fixture = Fixture::new();
         fs::create_dir_all(fixture.source()).expect("local source");
         fs::create_dir_all(fixture.remote()).expect("remote backing");
-        write_file(&fixture.source().join("report.txt"), b"remote-safe transfer");
+        write_file(
+            &fixture.source().join("report.txt"),
+            b"remote-safe transfer",
+        );
         let (profile, ssh) = ssh_profile(&fixture, false);
         let (credential, host_permit, precheck) = ssh_permits(&profile, &ssh);
         let backend = FakeSshBackend::new(fixture.remote()).with_retry_on_first_call();
@@ -5612,7 +5783,11 @@ mod tests {
             )
             .expect("SSH push should complete");
 
-        assert_eq!(report.status(), RunReportStatus::Completed, "report: {report:?}");
+        assert_eq!(
+            report.status(),
+            RunReportStatus::Completed,
+            "report: {report:?}"
+        );
         assert_eq!(backend.calls.load(Ordering::Relaxed), 2);
         assert_eq!(backend.prechecks.load(Ordering::Relaxed), 2);
         assert_eq!(
@@ -5649,7 +5824,11 @@ mod tests {
             )
             .expect("SSH pull should complete");
 
-        assert_eq!(report.status(), RunReportStatus::Completed, "report: {report:?}");
+        assert_eq!(
+            report.status(),
+            RunReportStatus::Completed,
+            "report: {report:?}"
+        );
         assert_eq!(backend.prechecks.load(Ordering::Relaxed), 2);
         assert_eq!(
             fs::read(fixture.destination().join("report.txt")).expect("local destination"),
@@ -5664,7 +5843,10 @@ mod tests {
         let fixture = Fixture::new();
         fs::create_dir_all(fixture.destination()).expect("local destination");
         fs::create_dir_all(fixture.remote()).expect("remote backing");
-        write_file(&fixture.remote().join("report.txt"), b"recoverable remote source");
+        write_file(
+            &fixture.remote().join("report.txt"),
+            b"recoverable remote source",
+        );
         let (profile, ssh) = ssh_safe_delete_profile(&fixture);
         let (credential, host_permit, precheck) = ssh_permits_with_trash(&profile, &ssh, true);
         let backend = FakeSshBackend::new(fixture.remote()).with_remote_trash();
@@ -5684,17 +5866,24 @@ mod tests {
             )
             .expect("remote Safe Delete should complete");
 
-        assert_eq!(report.status(), RunReportStatus::Completed, "report: {report:?}");
+        assert_eq!(
+            report.status(),
+            RunReportStatus::Completed,
+            "report: {report:?}"
+        );
         assert!(!fixture.remote().join("report.txt").exists());
         assert_eq!(
             fs::read(fixture.destination().join("report.txt")).expect("local destination"),
             b"recoverable remote source"
         );
         let recovery = fixture.root.join("trash/report.txt");
-        assert_eq!(fs::read(&recovery).expect("remote recovery item"), b"recoverable remote source");
+        assert_eq!(
+            fs::read(&recovery).expect("remote recovery item"),
+            b"recoverable remote source"
+        );
         let sidecar = recovery.with_extension("syncplus-manifest");
-        let provenance = crate::RecoveryProvenance::read_sidecar(&sidecar)
-            .expect("remote recovery sidecar");
+        let provenance =
+            crate::RecoveryProvenance::read_sidecar(&sidecar).expect("remote recovery sidecar");
         assert_eq!(provenance.peer(), "sync-user@backup.example.test:2222");
         assert_eq!(provenance.relative_path(), Path::new("report.txt"));
         assert_eq!(provenance.run_id(), RunId::new(1));
@@ -5705,7 +5894,10 @@ mod tests {
             .find_map(|item| item.journal().removal_result())
             .expect("remote removal should be journaled");
         let recovery_proof = ContentProof::from_path(&recovery).expect("recovery proof");
-        assert_eq!(removal.evidence().recovery_size(), Some(recovery_proof.size()));
+        assert_eq!(
+            removal.evidence().recovery_size(),
+            Some(recovery_proof.size())
+        );
         assert_eq!(
             removal.evidence().recovery_sha256(),
             Some(recovery_proof.sha256())
@@ -5719,18 +5911,18 @@ mod tests {
             Path::new("report.txt")
         );
         let reopened = RunEvidenceStore::open(&fixture.database()).expect("reopen evidence store");
-        let reopened_report = reopened.load_report(RunId::new(1)).expect("reopened report");
+        let reopened_report = reopened
+            .load_report(RunId::new(1))
+            .expect("reopened report");
         assert!(reopened_report.items().iter().any(|item| {
-            item.journal()
-                .removal_result()
-                .is_some_and(|result| {
-                    result
-                        .evidence()
-                        .provenance()
-                        .is_some_and(|provenance| provenance.run_id() == RunId::new(1))
-                        && result.evidence().recovery_size() == Some(25)
-                        && result.evidence().recovery_sha256() == Some(recovery_proof.sha256())
-                })
+            item.journal().removal_result().is_some_and(|result| {
+                result
+                    .evidence()
+                    .provenance()
+                    .is_some_and(|provenance| provenance.run_id() == RunId::new(1))
+                    && result.evidence().recovery_size() == Some(25)
+                    && result.evidence().recovery_sha256() == Some(recovery_proof.sha256())
+            })
         }));
     }
 
@@ -5739,7 +5931,10 @@ mod tests {
         let fixture = Fixture::new();
         fs::create_dir_all(fixture.destination()).expect("local destination");
         fs::create_dir_all(fixture.remote()).expect("remote backing");
-        write_file(&fixture.remote().join("report.txt"), b"keep on recovery failure");
+        write_file(
+            &fixture.remote().join("report.txt"),
+            b"keep on recovery failure",
+        );
         let (profile, ssh) = ssh_safe_delete_profile(&fixture);
         let (credential, host_permit, precheck) = ssh_permits_with_trash(&profile, &ssh, true);
         let backend = FakeSshBackend::new(fixture.remote())
@@ -5761,7 +5956,11 @@ mod tests {
             )
             .expect("recovery failure should remain reviewable");
 
-        assert_eq!(report.status(), RunReportStatus::RecoveryReview, "report: {report:?}");
+        assert_eq!(
+            report.status(),
+            RunReportStatus::RecoveryReview,
+            "report: {report:?}"
+        );
         assert!(fixture.remote().join("report.txt").exists());
         assert!(!fixture.remote().join("trash/report.txt").exists());
         assert_eq!(backend.recovery_calls.load(Ordering::Relaxed), 1);
@@ -5778,19 +5977,23 @@ mod tests {
         let backend = FakeSshBackend::new(fixture.remote());
         let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
 
-        let result = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash"))).execute_ssh(
-            RunId::new(1),
-            &profile,
-            &ResolvedSshCredential::Agent,
-            &host_permit,
-            &valid_precheck,
-            &backend,
-            |_| true,
-            &mut store,
-            || false,
-        );
+        let result = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
+            .execute_ssh(
+                RunId::new(1),
+                &profile,
+                &ResolvedSshCredential::Agent,
+                &host_permit,
+                &valid_precheck,
+                &backend,
+                |_| true,
+                &mut store,
+                || false,
+            );
 
-        assert!(matches!(result, Err(WorkflowError::Ssh(SshRunError::Precheck(_)))));
+        assert!(matches!(
+            result,
+            Err(WorkflowError::Ssh(SshRunError::Precheck(_)))
+        ));
         assert_eq!(backend.calls.load(Ordering::Relaxed), 0);
         assert_eq!(backend.recovery_calls.load(Ordering::Relaxed), 0);
         assert!(fixture.remote().join("report.txt").exists());
@@ -5801,7 +6004,10 @@ mod tests {
         let fixture = Fixture::new();
         fs::create_dir_all(fixture.destination()).expect("local destination");
         fs::create_dir_all(fixture.remote()).expect("remote backing");
-        write_file(&fixture.remote().join("report.txt"), b"never remove silently");
+        write_file(
+            &fixture.remote().join("report.txt"),
+            b"never remove silently",
+        );
         let (profile, ssh) = ssh_profile(&fixture, true);
         let profile = profile.with_options(SyncOptions {
             safe_delete: true,
@@ -5816,17 +6022,18 @@ mod tests {
         let backend = FakeSshBackend::new(fixture.remote());
         let mut store = RunEvidenceStore::open(&fixture.database()).expect("evidence store");
 
-        let result = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash"))).execute_ssh(
-            RunId::new(1),
-            &profile,
-            &credential,
-            &host_permit,
-            &precheck,
-            &backend,
-            |_| true,
-            &mut store,
-            || false,
-        );
+        let result = RunWorkflow::new(RecoveryMethod::trash(fixture.root.join("trash")))
+            .execute_ssh(
+                RunId::new(1),
+                &profile,
+                &credential,
+                &host_permit,
+                &precheck,
+                &backend,
+                |_| true,
+                &mut store,
+                || false,
+            );
 
         assert!(matches!(
             result,
@@ -5863,7 +6070,10 @@ mod tests {
             )
             .expect("a mismatch should return a reviewable report");
 
-        assert_eq!(report.status(), RunReportStatus::CompletedWithReviewRequired);
+        assert_eq!(
+            report.status(),
+            RunReportStatus::CompletedWithReviewRequired
+        );
         assert!(matches!(
             report.items()[0].outcome(),
             ActionOutcome::Unresolved(ActionReason::VerificationMismatch)
@@ -5912,7 +6122,11 @@ mod tests {
             )
             .expect("resume should repeat SSH Fresh Analysis and transfer");
         assert_eq!(resumed.run_id(), RunId::new(2));
-        assert_eq!(resumed.status(), RunReportStatus::Completed, "report: {resumed:?}");
+        assert_eq!(
+            resumed.status(),
+            RunReportStatus::Completed,
+            "report: {resumed:?}"
+        );
         assert_eq!(backend.calls.load(Ordering::Relaxed), 1);
     }
 }

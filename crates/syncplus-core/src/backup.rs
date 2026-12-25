@@ -6,7 +6,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use flate2::{read::GzDecoder, write::GzEncoder, Compression};
+use flate2::{Compression, read::GzDecoder, write::GzEncoder};
 use rusqlite::{Connection, OpenFlags};
 
 static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
@@ -39,16 +39,31 @@ pub enum BackupError {
 impl std::fmt::Display for BackupError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::InvalidPath(reason) => write!(formatter, "invalid database backup path: {reason}"),
+            Self::InvalidPath(reason) => {
+                write!(formatter, "invalid database backup path: {reason}")
+            }
             Self::Io(error) => write!(formatter, "database backup filesystem error: {error}"),
             Self::Sqlite(error) => write!(formatter, "database backup SQLite error: {error}"),
-            Self::Integrity(reason) => write!(formatter, "database integrity check failed: {reason}"),
-            Self::Compression(reason) => write!(formatter, "database backup compression failed: {reason}"),
-            Self::BackupNotFound => formatter.write_str("the selected database backup was not found"),
-            Self::BackupNotValidated => formatter.write_str("the selected database backup is not validated"),
-            Self::LiveDatabaseHealthy => formatter.write_str("the live database is healthy; explicit restore would overwrite it"),
-            Self::Quarantine(reason) => write!(formatter, "corrupt database quarantine failed: {reason}"),
-            Self::Rotation(reason) => write!(formatter, "database backup rotation failed: {reason}"),
+            Self::Integrity(reason) => {
+                write!(formatter, "database integrity check failed: {reason}")
+            }
+            Self::Compression(reason) => {
+                write!(formatter, "database backup compression failed: {reason}")
+            }
+            Self::BackupNotFound => {
+                formatter.write_str("the selected database backup was not found")
+            }
+            Self::BackupNotValidated => {
+                formatter.write_str("the selected database backup is not validated")
+            }
+            Self::LiveDatabaseHealthy => formatter
+                .write_str("the live database is healthy; explicit restore would overwrite it"),
+            Self::Quarantine(reason) => {
+                write!(formatter, "corrupt database quarantine failed: {reason}")
+            }
+            Self::Rotation(reason) => {
+                write!(formatter, "database backup rotation failed: {reason}")
+            }
         }
     }
 }
@@ -156,10 +171,9 @@ impl DatabaseBackupManager {
         let compressed = self
             .backup_dir
             .join(format!(".syncplus-backup-{}.sqlite.gz", unique_token()));
-        let final_path = self.backup_dir.join(format!(
-            "syncplus-{}.sqlite.gz",
-            unique_token()
-        ));
+        let final_path = self
+            .backup_dir
+            .join(format!("syncplus-{}.sqlite.gz", unique_token()));
         let result = (|| {
             vacuum_into(live_connection, &snapshot)?;
             validate_sqlite_file(&snapshot)?;
@@ -264,7 +278,7 @@ impl DatabaseBackupManager {
                 Ok(_) => {
                     return Err(BackupError::Quarantine(format!(
                         "SQLite sidecar {sidecar:?} is not a regular file"
-                    )))
+                    )));
                 }
                 Err(error) if error.kind() == io::ErrorKind::NotFound => {}
                 Err(error) => return Err(BackupError::Io(error)),
@@ -307,8 +321,11 @@ impl DatabaseBackupManager {
     }
 
     fn temp_path(&self, label: &str, extension: &str) -> PathBuf {
-        self.temp_dir
-            .join(format!(".syncplus-{label}-{}.{}", unique_token(), extension))
+        self.temp_dir.join(format!(
+            ".syncplus-{label}-{}.{}",
+            unique_token(),
+            extension
+        ))
     }
 
     fn validate_selected_backup(&self, selected: &Path) -> Result<ValidatedBackup, BackupError> {
@@ -325,16 +342,18 @@ impl DatabaseBackupManager {
     fn rotate_validated_backups(&self, newest: &ValidatedBackup) -> Result<(), BackupError> {
         let mut backups = self.list_validated_backups()?;
         while backups.len() > 2 {
-            let oldest = backups.pop().ok_or_else(|| {
-                BackupError::Rotation("validated backup set became empty".into())
-            })?;
+            let oldest = backups
+                .pop()
+                .ok_or_else(|| BackupError::Rotation("validated backup set became empty".into()))?;
             if oldest.path == newest.path {
                 return Err(BackupError::Rotation(
                     "rotation selected the newly validated backup".into(),
                 ));
             }
             fs::remove_file(&oldest.path).map_err(|error| {
-                BackupError::Rotation(format!("could not remove the oldest validated backup: {error}"))
+                BackupError::Rotation(format!(
+                    "could not remove the oldest validated backup: {error}"
+                ))
             })?;
         }
         sync_directory(&self.backup_dir)?;
@@ -344,7 +363,9 @@ impl DatabaseBackupManager {
 
 fn validate_absolute_path(path: &Path, label: &str) -> Result<PathBuf, BackupError> {
     if path.as_os_str().is_empty() || !path.is_absolute() {
-        return Err(BackupError::InvalidPath(format!("{label} path must be absolute")));
+        return Err(BackupError::InvalidPath(format!(
+            "{label} path must be absolute"
+        )));
     }
     Ok(path.to_path_buf())
 }
@@ -352,7 +373,9 @@ fn validate_absolute_path(path: &Path, label: &str) -> Result<PathBuf, BackupErr
 fn ensure_private_dir(path: &Path) -> Result<(), BackupError> {
     match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.file_type().is_symlink() || !metadata.file_type().is_dir() => {
-            return Err(BackupError::InvalidPath(format!("{path:?} is not a private directory")))
+            return Err(BackupError::InvalidPath(format!(
+                "{path:?} is not a private directory"
+            )));
         }
         Ok(_) => {}
         Err(error) if error.kind() == io::ErrorKind::NotFound => fs::create_dir_all(path)?,
@@ -388,7 +411,10 @@ fn is_backup_name(path: &Path) -> bool {
 }
 
 fn sqlite_sidecars(database_path: &Path) -> [PathBuf; 2] {
-    [append_suffix(database_path, "-wal"), append_suffix(database_path, "-shm")]
+    [
+        append_suffix(database_path, "-wal"),
+        append_suffix(database_path, "-shm"),
+    ]
 }
 
 fn append_suffix(path: &Path, suffix: &str) -> PathBuf {
@@ -434,7 +460,9 @@ fn open_read_only(path: &Path) -> Result<Connection, BackupError> {
 fn validate_sqlite_file(path: &Path) -> Result<(), BackupError> {
     let metadata = fs::symlink_metadata(path)?;
     if !metadata.file_type().is_file() {
-        return Err(BackupError::Integrity(format!("{path:?} is not a regular database file")));
+        return Err(BackupError::Integrity(format!(
+            "{path:?} is not a regular database file"
+        )));
     }
     let connection = open_read_only(path)?;
     verify_connection(&connection)
@@ -503,9 +531,11 @@ fn install_database(source: &Path, destination: &Path) -> Result<(), BackupError
     let result = (|| {
         io::copy(&mut input, &mut output)?;
         output.sync_all()?;
-        sync_directory(destination.parent().ok_or_else(|| {
-            BackupError::InvalidPath("live database has no parent".into())
-        })?)?;
+        sync_directory(
+            destination
+                .parent()
+                .ok_or_else(|| BackupError::InvalidPath("live database has no parent".into()))?,
+        )?;
         Ok::<(), BackupError>(())
     })();
     if let Err(error) = result {
@@ -570,22 +600,42 @@ mod tests {
     fn creates_gzip_backup_and_rotates_to_two_validated_backups() {
         let fixture = Fixture::new();
         let connection = connection(&fixture);
-        fixture.manager.create_validated_backup(&connection).unwrap();
-        connection.execute("INSERT INTO records VALUES (?1)", ["two"]).unwrap();
-        fixture.manager.create_validated_backup(&connection).unwrap();
-        connection.execute("INSERT INTO records VALUES (?1)", ["three"]).unwrap();
-        fixture.manager.create_validated_backup(&connection).unwrap();
+        fixture
+            .manager
+            .create_validated_backup(&connection)
+            .unwrap();
+        connection
+            .execute("INSERT INTO records VALUES (?1)", ["two"])
+            .unwrap();
+        fixture
+            .manager
+            .create_validated_backup(&connection)
+            .unwrap();
+        connection
+            .execute("INSERT INTO records VALUES (?1)", ["three"])
+            .unwrap();
+        fixture
+            .manager
+            .create_validated_backup(&connection)
+            .unwrap();
 
         let backups = fixture.manager.list_validated_backups().unwrap();
         assert_eq!(backups.len(), 2);
-        assert!(backups.iter().all(|backup| backup.path().extension().is_some()));
+        assert!(
+            backups
+                .iter()
+                .all(|backup| backup.path().extension().is_some())
+        );
     }
 
     #[test]
     fn corrupt_live_database_is_not_backed_up_and_good_backup_remains() {
         let fixture = Fixture::new();
         let connection = connection(&fixture);
-        fixture.manager.create_validated_backup(&connection).unwrap();
+        fixture
+            .manager
+            .create_validated_backup(&connection)
+            .unwrap();
         drop(connection);
         fs::write(fixture.manager.database_path(), b"not sqlite").unwrap();
 
@@ -601,7 +651,10 @@ mod tests {
     fn explicit_restore_quarantines_corrupt_live_database() {
         let fixture = Fixture::new();
         let connection = connection(&fixture);
-        fixture.manager.create_validated_backup(&connection).unwrap();
+        fixture
+            .manager
+            .create_validated_backup(&connection)
+            .unwrap();
         drop(connection);
         let selected = fixture.manager.list_validated_backups().unwrap().remove(0);
         fs::write(fixture.manager.database_path(), b"corrupt").unwrap();
@@ -622,7 +675,10 @@ mod tests {
     fn explicit_restore_refuses_to_replace_a_healthy_live_database() {
         let fixture = Fixture::new();
         let connection = connection(&fixture);
-        let backup = fixture.manager.create_validated_backup(&connection).unwrap();
+        let backup = fixture
+            .manager
+            .create_validated_backup(&connection)
+            .unwrap();
 
         assert!(matches!(
             fixture.manager.restore_validated_backup(backup.path()),
@@ -634,9 +690,15 @@ mod tests {
     fn invalid_compressed_files_are_not_offered_for_restore() {
         let fixture = Fixture::new();
         let connection = connection(&fixture);
-        fixture.manager.create_validated_backup(&connection).unwrap();
+        fixture
+            .manager
+            .create_validated_backup(&connection)
+            .unwrap();
         fs::write(
-            fixture.manager.backup_dir().join("syncplus-invalid.sqlite.gz"),
+            fixture
+                .manager
+                .backup_dir()
+                .join("syncplus-invalid.sqlite.gz"),
             b"not gzip",
         )
         .unwrap();
@@ -653,11 +715,38 @@ mod tests {
 
         let fixture = Fixture::new();
         let connection = connection(&fixture);
-        let backup = fixture.manager.create_validated_backup(&connection).unwrap();
+        let backup = fixture
+            .manager
+            .create_validated_backup(&connection)
+            .unwrap();
 
-        assert_eq!(fs::metadata(fixture.manager.backup_dir()).unwrap().permissions().mode() & 0o777, 0o700);
-        assert_eq!(fs::metadata(fixture.manager.quarantine_dir()).unwrap().permissions().mode() & 0o777, 0o700);
-        assert_eq!(fs::metadata(fixture.manager.database_path()).unwrap().permissions().mode() & 0o777, 0o600);
-        assert_eq!(fs::metadata(backup.path()).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            fs::metadata(fixture.manager.backup_dir())
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o700
+        );
+        assert_eq!(
+            fs::metadata(fixture.manager.quarantine_dir())
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o700
+        );
+        assert_eq!(
+            fs::metadata(fixture.manager.database_path())
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
+        assert_eq!(
+            fs::metadata(backup.path()).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
     }
 }

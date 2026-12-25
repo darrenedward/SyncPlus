@@ -249,10 +249,7 @@ impl SourceObservation {
         Self::capture_with_cancel(path, || false)
     }
 
-    pub fn capture_with_cancel<F>(
-        path: &Path,
-        mut cancelled: F,
-    ) -> Result<Self, VerificationError>
+    pub fn capture_with_cancel<F>(path: &Path, mut cancelled: F) -> Result<Self, VerificationError>
     where
         F: FnMut() -> bool,
     {
@@ -266,9 +263,7 @@ impl SourceObservation {
             None
         };
         let after = FileMetadataProof::capture(path)?;
-        if !before.same_as(&after)
-            || content.is_some_and(|content| before.size != content.size)
-        {
+        if !before.same_as(&after) || content.is_some_and(|content| before.size != content.size) {
             return Err(VerificationError::SourceChanged);
         }
         Ok(Self {
@@ -354,7 +349,6 @@ impl VerifiedTransferProof {
     pub const fn installed_destination_proof(&self) -> Option<ContentProof> {
         self.installed_destination
     }
-
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -376,7 +370,10 @@ impl fmt::Display for VerificationError {
             Self::UnsupportedItem => formatter.write_str("only regular files can be transferred"),
             Self::SourceChanged => formatter.write_str("source changed during verification"),
             Self::SizeMismatch { expected, actual } => {
-                write!(formatter, "size mismatch: expected {expected}, observed {actual}")
+                write!(
+                    formatter,
+                    "size mismatch: expected {expected}, observed {actual}"
+                )
             }
             Self::HashMismatch => formatter.write_str("SHA-256 verification mismatch"),
             Self::SizeOverflow => formatter.write_str("file size exceeded supported range"),
@@ -462,9 +459,13 @@ fn permissions(_metadata: &Metadata) -> Option<u32> {
 
 #[cfg(test)]
 mod tests {
-    use std::{fs, path::PathBuf, sync::atomic::{AtomicU64, Ordering}};
+    use std::{
+        fs,
+        path::PathBuf,
+        sync::atomic::{AtomicU64, Ordering},
+    };
 
-    use super::{verify_content, ContentProof, SourceObservation, VerificationError};
+    use super::{ContentProof, SourceObservation, VerificationError, verify_content};
 
     #[test]
     fn independently_verifies_size_and_sha256() {

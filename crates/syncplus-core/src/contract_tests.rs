@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use crate::{
-    ActiveRunState, CoreError, Peer, RunEvent, RunId, RunState, SyncMode, SyncOptions,
-    SyncProfile, SyncRun, TerminalOutcome,
+    ActiveRunState, CoreError, Peer, RunEvent, RunId, RunState, SyncMode, SyncOptions, SyncProfile,
+    SyncRun, TerminalOutcome,
 };
 
 fn profile() -> SyncProfile {
@@ -96,10 +96,7 @@ fn every_required_terminal_outcome_is_typed() {
         .expect("precheck starts from edit")
         .transition(RunEvent::Interrupted)
         .expect("an interrupted run must be terminal");
-    assert_eq!(
-        interrupted.outcome(),
-        Some(TerminalOutcome::Interrupted)
-    );
+    assert_eq!(interrupted.outcome(), Some(TerminalOutcome::Interrupted));
 }
 
 #[test]
@@ -126,8 +123,14 @@ fn safety_failures_can_block_any_active_run_without_claiming_completion() {
         .transition(RunEvent::Blocked)
         .expect("a safety blocker must be fail-closed");
 
-    assert_eq!(blocked.state(), RunState::Terminal(TerminalOutcome::Blocked));
-    assert_ne!(blocked.state(), RunState::Terminal(TerminalOutcome::Completed));
+    assert_eq!(
+        blocked.state(),
+        RunState::Terminal(TerminalOutcome::Blocked)
+    );
+    assert_ne!(
+        blocked.state(),
+        RunState::Terminal(TerminalOutcome::Completed)
+    );
 }
 
 #[test]

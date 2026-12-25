@@ -7,11 +7,15 @@ use std::{
 
 use crate::{
     ConflictResolution, ConflictResolutionAction, DestinationNamingPolicy, PeerSide,
-    PreservedCopyExecutionOutcome, PreservedCopyExecutor, PreservedCopyPlan,
-    PreservedCopyReviewState, PreservedCopyPlanner, PreservedPathInventory,
+    PreservedCopyExecutionOutcome, PreservedCopyExecutor, PreservedCopyPlan, PreservedCopyPlanner,
+    PreservedCopyReviewState, PreservedPathInventory,
 };
 
-fn inventory(policy: DestinationNamingPolicy, peer_a: &[&str], peer_b: &[&str]) -> PreservedPathInventory {
+fn inventory(
+    policy: DestinationNamingPolicy,
+    peer_a: &[&str],
+    peer_b: &[&str],
+) -> PreservedPathInventory {
     PreservedPathInventory::new(
         policy,
         peer_a.iter().map(PathBuf::from),
@@ -38,8 +42,15 @@ fn preserve_both_plans_distinct_copies_on_each_peer_without_overwriting_original
 
     assert_eq!(plan.copies().len(), 2);
     assert!(plan.copies().iter().all(|copy| copy.preserves_original()));
-    assert!(plan.copies().iter().all(|copy| copy.requires_explicit_removal()));
-    assert_ne!(plan.copies()[0].generated_path(), plan.copies()[1].generated_path());
+    assert!(
+        plan.copies()
+            .iter()
+            .all(|copy| copy.requires_explicit_removal())
+    );
+    assert_ne!(
+        plan.copies()[0].generated_path(),
+        plan.copies()[1].generated_path()
+    );
     assert!(plan.copies().iter().any(|copy| {
         copy.source_peer() == PeerSide::PeerA
             && copy.target_peer() == PeerSide::PeerB
@@ -73,11 +84,15 @@ fn rename_resolution_uses_deterministic_collision_safe_suffixes() {
         .expect("Rename Resolution is a copy-producing resolution");
 
     assert_eq!(
-        plan.copy_for(PeerSide::PeerB).expect("Peer B copy").generated_path(),
+        plan.copy_for(PeerSide::PeerB)
+            .expect("Peer B copy")
+            .generated_path(),
         PathBuf::from("report (Peer B) (2).pdf")
     );
     assert_eq!(
-        plan.copy_for(PeerSide::PeerA).expect("Peer A copy").generated_path(),
+        plan.copy_for(PeerSide::PeerA)
+            .expect("Peer A copy")
+            .generated_path(),
         PathBuf::from("report (Peer A) (3).pdf")
     );
 }
@@ -90,7 +105,10 @@ fn preserved_copy_plan_is_a_report_with_review_later_provenance() {
         &["nested/report.pdf"],
     ));
     let plan: PreservedCopyPlan = planner
-        .plan(&action("nested/report.pdf", ConflictResolution::PreserveBoth))
+        .plan(&action(
+            "nested/report.pdf",
+            ConflictResolution::PreserveBoth,
+        ))
         .unwrap()
         .unwrap();
 
@@ -125,15 +143,20 @@ fn planner_reserves_generated_paths_and_rejects_unsafe_relative_paths() {
         .iter()
         .map(|copy| copy.generated_path().to_path_buf())
         .collect();
-    assert!(second
-        .copies()
-        .iter()
-        .all(|copy| !first_paths.contains(copy.generated_path())));
+    assert!(
+        second
+            .copies()
+            .iter()
+            .all(|copy| !first_paths.contains(copy.generated_path()))
+    );
 
     let error = planner
         .plan(&action("../report.pdf", ConflictResolution::PreserveBoth))
         .expect_err("parent traversal must be refused");
-    assert!(matches!(error, crate::PreservedCopyError::UnsafeRelativePath { .. }));
+    assert!(matches!(
+        error,
+        crate::PreservedCopyError::UnsafeRelativePath { .. }
+    ));
 }
 
 #[test]
@@ -144,10 +167,12 @@ fn non_preservation_decisions_do_not_create_preserved_copy_operations() {
         &["report.pdf"],
     ));
 
-    assert!(planner
-        .plan(&action("report.pdf", ConflictResolution::KeepPeerA))
-        .unwrap()
-        .is_none());
+    assert!(
+        planner
+            .plan(&action("report.pdf", ConflictResolution::KeepPeerA))
+            .unwrap()
+            .is_none()
+    );
 }
 
 struct TestRoots {
@@ -197,16 +222,24 @@ fn executor_copies_each_peer_version_and_keeps_originals() {
         .plan(&action("report.pdf", ConflictResolution::PreserveBoth))
         .unwrap()
         .unwrap();
-    let report = PreservedCopyExecutor::new(roots.peer_a(), roots.peer_b())
-        .execute(&plan);
+    let report = PreservedCopyExecutor::new(roots.peer_a(), roots.peer_b()).execute(&plan);
 
     assert!(!report.has_unresolved());
     assert_eq!(report.items().len(), 2);
-    assert!(report.items().iter().all(|item| {
-        matches!(item.outcome(), PreservedCopyExecutionOutcome::Copied)
-    }));
-    assert_eq!(fs::read(roots.peer_a().join("report.pdf")).unwrap(), b"peer a");
-    assert_eq!(fs::read(roots.peer_b().join("report.pdf")).unwrap(), b"peer b");
+    assert!(
+        report
+            .items()
+            .iter()
+            .all(|item| { matches!(item.outcome(), PreservedCopyExecutionOutcome::Copied) })
+    );
+    assert_eq!(
+        fs::read(roots.peer_a().join("report.pdf")).unwrap(),
+        b"peer a"
+    );
+    assert_eq!(
+        fs::read(roots.peer_b().join("report.pdf")).unwrap(),
+        b"peer b"
+    );
     assert_eq!(
         fs::read(roots.peer_a().join("report (Peer B).pdf")).unwrap(),
         b"peer b"
@@ -234,10 +267,13 @@ fn executor_refuses_a_target_that_appears_after_planning() {
         .plan(&action("report.pdf", ConflictResolution::PreserveBoth))
         .unwrap()
         .unwrap();
-    fs::write(roots.peer_b().join("report (Peer A).pdf"), b"newer user data").unwrap();
+    fs::write(
+        roots.peer_b().join("report (Peer A).pdf"),
+        b"newer user data",
+    )
+    .unwrap();
 
-    let report = PreservedCopyExecutor::new(roots.peer_a(), roots.peer_b())
-        .execute(&plan);
+    let report = PreservedCopyExecutor::new(roots.peer_a(), roots.peer_b()).execute(&plan);
     let peer_a_result = report
         .items()
         .iter()

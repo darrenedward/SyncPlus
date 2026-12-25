@@ -4,8 +4,8 @@ use std::{
 };
 
 use crate::{
-    ActionJournalEntry, ActionOutcome, AnalysisOutcome, CompletionReconciliation,
-    InventoryItem, InventorySnapshotItem, ItemType, MetadataRequirements, SourceInventorySnapshot,
+    ActionJournalEntry, ActionOutcome, AnalysisOutcome, CompletionReconciliation, InventoryItem,
+    InventorySnapshotItem, ItemType, MetadataRequirements, SourceInventorySnapshot,
 };
 
 /// The fields that define equality for a Mirror path.
@@ -331,15 +331,29 @@ impl SyncBaseline {
         peer_b: &SourceInventorySnapshot,
         metadata: MetadataRequirements,
     ) -> Self {
-        let mut by_path: BTreeMap<PathBuf, (Option<SyncBaselineItemState>, Option<SyncBaselineItemState>)> =
-            BTreeMap::new();
-        for item in peer_a.items().iter().filter(|item| item.outcome() == AnalysisOutcome::Included) {
-            by_path.entry(item.relative_path().to_path_buf()).or_default().0 =
-                Some(SyncBaselineItemState::from_snapshot(item));
+        let mut by_path: BTreeMap<
+            PathBuf,
+            (Option<SyncBaselineItemState>, Option<SyncBaselineItemState>),
+        > = BTreeMap::new();
+        for item in peer_a
+            .items()
+            .iter()
+            .filter(|item| item.outcome() == AnalysisOutcome::Included)
+        {
+            by_path
+                .entry(item.relative_path().to_path_buf())
+                .or_default()
+                .0 = Some(SyncBaselineItemState::from_snapshot(item));
         }
-        for item in peer_b.items().iter().filter(|item| item.outcome() == AnalysisOutcome::Included) {
-            by_path.entry(item.relative_path().to_path_buf()).or_default().1 =
-                Some(SyncBaselineItemState::from_snapshot(item));
+        for item in peer_b
+            .items()
+            .iter()
+            .filter(|item| item.outcome() == AnalysisOutcome::Included)
+        {
+            by_path
+                .entry(item.relative_path().to_path_buf())
+                .or_default()
+                .1 = Some(SyncBaselineItemState::from_snapshot(item));
         }
         Self::from_parts(
             profile_name.into(),
@@ -375,7 +389,8 @@ impl SyncBaseline {
             .collect();
         let journal_blocked = |path: &Path| {
             journal.iter().any(|entry| {
-                entry.relative_path() == path && !matches!(entry.outcome(), ActionOutcome::Completed)
+                entry.relative_path() == path
+                    && !matches!(entry.outcome(), ActionOutcome::Completed)
             })
         };
         let mut settled_a = Vec::new();
@@ -390,8 +405,12 @@ impl SyncBaseline {
             if blocked_paths.contains(path) || journal_blocked(path) {
                 continue;
             }
-            let Some(left) = peer_a.item(path) else { continue };
-            let Some(right) = peer_b.item(path) else { continue };
+            let Some(left) = peer_a.item(path) else {
+                continue;
+            };
+            let Some(right) = peer_b.item(path) else {
+                continue;
+            };
             if !equality.equal(left, right) {
                 continue;
             }

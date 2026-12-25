@@ -5,7 +5,7 @@ use std::{
 };
 
 use super::{
-    AnalysisOutcome, ConflictDecision, ConflictResolution, ConflictReview, ConflictResolutionError,
+    AnalysisOutcome, ConflictDecision, ConflictResolution, ConflictResolutionError, ConflictReview,
     FileReviewClassification, InventorySnapshotItem, ItemType, MetadataRequirements, PeerSide,
     ResolutionOperation, SourceInventorySnapshot,
 };
@@ -91,7 +91,9 @@ fn resolution_requires_complete_unique_per_path_decisions_and_final_confirmation
         plan.confirm(false),
         Err(ConflictResolutionError::FinalConfirmationRequired)
     ));
-    let confirmed = plan.confirm(true).expect("final confirmation should unlock plan");
+    let confirmed = plan
+        .confirm(true)
+        .expect("final confirmation should unlock plan");
     assert!(confirmed.is_finally_confirmed());
 }
 
@@ -106,7 +108,10 @@ fn keep_peer_resolutions_are_whole_file_operations_with_an_explicit_direction() 
         .unwrap()
         .confirm(true)
         .unwrap();
-    let action = peer_a_plan.actions().first().expect("copy action should exist");
+    let action = peer_a_plan
+        .actions()
+        .first()
+        .expect("copy action should exist");
 
     assert_eq!(action.operation(), ResolutionOperation::CopyWholeFile);
     assert_eq!(action.source_side(), Some(PeerSide::PeerA));
@@ -143,7 +148,10 @@ fn missing_unknown_and_duplicate_decisions_are_rejected() {
         Err(ConflictResolutionError::MissingDecision { .. })
     ));
     assert!(matches!(
-        review.resolve([ConflictDecision::new("unknown.txt", ConflictResolution::Defer)]),
+        review.resolve([ConflictDecision::new(
+            "unknown.txt",
+            ConflictResolution::Defer
+        )]),
         Err(ConflictResolutionError::UnknownConflict { .. })
     ));
     assert!(matches!(
@@ -191,11 +199,8 @@ fn rename_and_compatibility_reviews_only_allow_preservation_or_deferral() {
         roots.path().to_path_buf(),
         vec![file("new.txt", 1)],
     );
-    let rename_review = ConflictReview::from_inventories(
-        &peer_a,
-        &peer_b,
-        MetadataRequirements::default(),
-    );
+    let rename_review =
+        ConflictReview::from_inventories(&peer_a, &peer_b, MetadataRequirements::default());
     let rename = rename_review.entries().first().expect("rename candidate");
     assert_eq!(rename.available_resolutions().len(), 3);
     assert!(matches!(
@@ -207,8 +212,16 @@ fn rename_and_compatibility_reviews_only_allow_preservation_or_deferral() {
     ));
 
     let compatibility_review = ConflictReview::from_inventories_with_compatibility_conflicts(
-        &SourceInventorySnapshot::from_parts("A".to_owned(), roots.path().to_path_buf(), Vec::new()),
-        &SourceInventorySnapshot::from_parts("B".to_owned(), roots.path().to_path_buf(), Vec::new()),
+        &SourceInventorySnapshot::from_parts(
+            "A".to_owned(),
+            roots.path().to_path_buf(),
+            Vec::new(),
+        ),
+        &SourceInventorySnapshot::from_parts(
+            "B".to_owned(),
+            roots.path().to_path_buf(),
+            Vec::new(),
+        ),
         MetadataRequirements::default(),
         &[super::NamingConflict::new(
             "report.txt",
@@ -244,11 +257,8 @@ fn same_path_and_rename_entries_have_distinct_decision_identity() {
         roots.path().to_path_buf(),
         vec![file("a.txt", 2)],
     );
-    let review = ConflictReview::from_inventories(
-        &peer_a,
-        &peer_b,
-        MetadataRequirements::default(),
-    );
+    let review =
+        ConflictReview::from_inventories(&peer_a, &peer_b, MetadataRequirements::default());
     let same_path = review
         .entries()
         .iter()

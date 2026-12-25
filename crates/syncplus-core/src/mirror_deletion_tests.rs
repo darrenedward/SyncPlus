@@ -43,7 +43,11 @@ fn absence_without_baseline_evidence_never_creates_a_deletion_candidate() {
     let current_a = inventory("A", Vec::new());
     let current_b = inventory("B", vec![file("gone.txt", 1)]);
 
-    assert!(baseline.deletion_candidates(&current_a, &current_b).is_empty());
+    assert!(
+        baseline
+            .deletion_candidates(&current_a, &current_b)
+            .is_empty()
+    );
 }
 
 #[test]
@@ -53,12 +57,20 @@ fn unchanged_remaining_peer_produces_a_baseline_backed_candidate_with_evidence()
     let current_b = inventory("B", vec![file("gone.txt", 1)]);
     let candidates = baseline.deletion_candidates(&current_a, &current_b);
 
-    let candidate = candidates.first().expect("baseline-backed deletion candidate");
+    let candidate = candidates
+        .first()
+        .expect("baseline-backed deletion candidate");
     assert_eq!(candidate.relative_path(), PathBuf::from("gone.txt"));
     assert_eq!(candidate.missing_peer(), PeerSide::PeerA);
     assert_eq!(candidate.affected_peer(), PeerSide::PeerB);
-    assert_eq!(candidate.baseline_missing_state().content_fingerprint(), Some(&[1; 32]));
-    assert_eq!(candidate.remaining_state().content_fingerprint(), Some(&[1; 32]));
+    assert_eq!(
+        candidate.baseline_missing_state().content_fingerprint(),
+        Some(&[1; 32])
+    );
+    assert_eq!(
+        candidate.remaining_state().content_fingerprint(),
+        Some(&[1; 32])
+    );
 }
 
 #[test]
@@ -67,7 +79,11 @@ fn changed_remaining_peer_is_not_safe_deletion_evidence() {
     let current_a = inventory("A", Vec::new());
     let current_b = inventory("B", vec![file("gone.txt", 2)]);
 
-    assert!(baseline.deletion_candidates(&current_a, &current_b).is_empty());
+    assert!(
+        baseline
+            .deletion_candidates(&current_a, &current_b)
+            .is_empty()
+    );
 }
 
 #[test]
@@ -81,7 +97,11 @@ fn divergent_two_sided_baseline_is_not_deletion_evidence() {
     let current_a = inventory("A", Vec::new());
     let current_b = inventory("B", vec![file("gone.txt", 1)]);
 
-    assert!(baseline.deletion_candidates(&current_a, &current_b).is_empty());
+    assert!(
+        baseline
+            .deletion_candidates(&current_a, &current_b)
+            .is_empty()
+    );
 }
 
 #[test]
@@ -101,7 +121,11 @@ fn an_excluded_current_path_is_not_treated_as_a_deletion() {
     let current_a = inventory("A", vec![excluded]);
     let current_b = inventory("B", Vec::new());
 
-    assert!(baseline.deletion_candidates(&current_a, &current_b).is_empty());
+    assert!(
+        baseline
+            .deletion_candidates(&current_a, &current_b)
+            .is_empty()
+    );
 }
 
 #[test]
@@ -185,7 +209,10 @@ fn duplicate_and_unknown_decisions_are_rejected() {
     );
 
     assert!(matches!(
-        review.resolve([MirrorDeletionDecision::new("unknown.txt", MirrorDeletionChoice::Defer)]),
+        review.resolve([MirrorDeletionDecision::new(
+            "unknown.txt",
+            MirrorDeletionChoice::Defer
+        )]),
         Err(MirrorDeletionError::UnknownCandidate { .. })
     ));
     assert!(matches!(
