@@ -112,10 +112,14 @@ run_external_case() {
     case_id=$1
     criterion=$2
     shift 2
-    external_root=$(findmnt -rn -t vfat,exfat,ntfs,ntfs3 -o TARGET 2>/dev/null | sed -n '1p' || true)
-    if [ -z "$external_root" ]; then
+    if [ -n "${SYNCPLUS_EXTERNAL_FILESYSTEM_ROOT:-}" ]; then
+        external_root=$SYNCPLUS_EXTERNAL_FILESYSTEM_ROOT
+    else
+        external_root=$(findmnt -rn -t vfat,exfat,ntfs,ntfs3 -o TARGET 2>/dev/null | sed -n '1p' || true)
+    fi
+    if [ ! -d "$external_root" ]; then
         log_name="$case_id.log"
-        printf '%s\n' 'NOT RUN: no mounted case-insensitive or restricted filesystem was available.' \
+        printf '%s\n' 'NOT RUN: no usable case-insensitive or restricted filesystem root was available.' \
             >"$evidence_root/$log_name"
         record_case "$case_id" NOT_RUN "$criterion" "$log_name"
         return

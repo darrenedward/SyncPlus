@@ -226,13 +226,13 @@ SYSTEMCTL_CALLS="$calls" PATH="$fake_bin:$PATH" \
 grep -F -- '--user enable --now syncplus-background.timer' "$calls" >/dev/null
 grep -F -- '--user disable --now syncplus-background.timer' "$calls" >/dev/null
 run_dpkg --force-depends --unpack "$second_package" >/dev/null
-test "$(sqlite3 "$data_file" 'SELECT group_concat(kind, "|") FROM (SELECT kind FROM package_preservation_records ORDER BY kind)')" = 'profile|recovery-record|report|schedule'
+test "$(sqlite3 "$data_file" 'SELECT group_concat(kind, char(124)) FROM (SELECT kind FROM package_preservation_records ORDER BY kind)')" = 'profile|recovery-record|report|schedule'
 test "$(cat "$data_home/syncplus/backups/backup.sqlite3.gz")" = backup
 test "$(cat "$data_home/syncplus/quarantine/corrupt.sqlite3")" = quarantined
 test "$(cat "$data_home/syncplus/recovery/recovery-item")" = recovery
 run_dpkg --remove syncplus >/dev/null
 test ! -e "$install_root/usr/bin/syncplus"
-test "$(sqlite3 "$data_file" 'SELECT group_concat(kind, "|") FROM (SELECT kind FROM package_preservation_records ORDER BY kind)')" = 'profile|recovery-record|report|schedule'
+test "$(sqlite3 "$data_file" 'SELECT group_concat(kind, char(124)) FROM (SELECT kind FROM package_preservation_records ORDER BY kind)')" = 'profile|recovery-record|report|schedule'
 test "$(cat "$data_home/syncplus/backups/backup.sqlite3.gz")" = backup
 test "$(cat "$data_home/syncplus/quarantine/corrupt.sqlite3")" = quarantined
 test "$(cat "$data_home/syncplus/recovery/recovery-item")" = recovery

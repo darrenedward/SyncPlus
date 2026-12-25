@@ -473,7 +473,10 @@ retains sanitized per-case logs, tool versions, the package digest, and a
 machine-readable `manifest.json` under `target/release-evidence/<run-id>/`.
 Missing required tools and skipped cases are recorded as non-release-ready;
 the command exits nonzero and creates no `RELEASE_READY` marker unless the
-complete matrix passes.
+complete matrix passes. The restricted-filesystem collision case picks its
+volume from `SYNCPLUS_EXTERNAL_FILESYSTEM_ROOT`, falling back to `/mnt/elements`
+or `/media`; set that variable explicitly when the evidence host mounts the
+case-insensitive or restricted volume somewhere else.
 
 ## Help and user-facing requirements
 

@@ -1,6 +1,6 @@
 use std::{
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
 
@@ -365,6 +365,35 @@ fn scheduled_destination_disconnect_preserves_source() {
     );
 }
 
+/// Materialise one hostile source filename under `source_dir`, trying each
+/// candidate until the filesystem accepts it and returning the landed name.
+/// POSIX volumes accept every candidate; FAT/VFAT rejects most Windows-invalid
+/// characters in filenames with EINVAL at the driver level, but still accepts
+/// names containing `>` because VFAT permits that byte in long names. Probing
+/// keeps the gate's InvalidCharacter evidence real on restricted volumes: the
+/// precheck must detect an entry the filesystem actually created, not a name
+/// only asserted against a fixture the filesystem refused to materialize.
+fn write_hostile_source_name(source_dir: &Path) -> String {
+    // Probe candidates until the volume accepts one. `bad:name` is the canonical
+    // Windows-invalid name for POSIX volumes; FAT/VFAT rejects every probed
+    // Windows-invalid character at open(), but still accepts DEL (U+007F), which
+    // the policy flags through its control-character branch of InvalidCharacter.
+    // Either landing keeps restricted-volume evidence real: the precheck must
+    // detect an entry the filesystem actually created.
+    let mut last_error = None;
+    for candidate in ["bad:name", "bad\u{7f}gt"] {
+        match fs::write(source_dir.join(candidate), b"invalid name") {
+            Ok(()) => return candidate.to_owned(),
+            Err(error) => last_error = Some(error),
+        }
+    }
+    panic!(
+        "no hostile filename could be created on {} ({:?})",
+        source_dir.display(),
+        last_error
+    );
+}
+
 #[cfg(unix)]
 #[test]
 #[ignore = "release gate: requires a mounted case-insensitive or restricted filesystem"]
@@ -395,7 +424,7 @@ fn disposable_external_filesystem_detects_collisions_before_mutation() {
     fs::create_dir_all(&source).expect("external source");
     fs::create_dir_all(&destination).expect("external destination");
     fs::write(source.join("Report.txt"), b"source").expect("source collision");
-    fs::write(source.join("bad:name"), b"invalid name").expect("source invalid name");
+    let hostile_name = write_hostile_source_name(&source);
     fs::write(destination.join("report.txt"), b"existing").expect("destination collision");
 
     let conflicts = LocalPrecheckProbe::new(DestinationNamingPolicy::windows_compatible())
@@ -409,7 +438,14 @@ fn disposable_external_filesystem_detects_collisions_before_mutation() {
     assert!(
         conflicts
             .iter()
-            .any(|conflict| conflict.rule() == crate::NamingRule::InvalidCharacter)
+            .any(|conflict| conflict.rule() == crate::NamingRule::CaseInsensitiveCollision)
+    );
+    assert!(
+        conflicts.iter().any(|conflict| {
+            conflict.rule() == crate::NamingRule::InvalidCharacter
+                && conflict.source_path() == std::path::Path::new(&hostile_name)
+        }),
+        "the landed hostile name ({hostile_name}) must produce the InvalidCharacter rule"
     );
     assert_eq!(
         fs::read(destination.join("report.txt")).unwrap(),
