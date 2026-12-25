@@ -134,9 +134,7 @@ impl HostTrustDecision {
     pub(crate) fn into_permit(self) -> Result<SshHostTrustPermit, HostTrustError> {
         match self {
             Self::Approved { host, fingerprint } => Ok(SshHostTrustPermit { host, fingerprint }),
-            Self::FirstUseApprovalRequired { .. } => {
-                Err(HostTrustError::FirstUseApprovalRequired)
-            }
+            Self::FirstUseApprovalRequired { .. } => Err(HostTrustError::FirstUseApprovalRequired),
             Self::ChangedFingerprint { .. } => Err(HostTrustError::ChangedFingerprintRejected),
         }
     }
@@ -187,7 +185,11 @@ impl fmt::Display for HostTrustDecision {
                 "SSH host {}:{} matches the approved fingerprint {}.",
                 host.server, host.port, fingerprint
             ),
-            Self::ChangedFingerprint { host, approved, observed } => write!(
+            Self::ChangedFingerprint {
+                host,
+                approved,
+                observed,
+            } => write!(
                 formatter,
                 "SSH host {}:{} presented fingerprint {}, but the approved fingerprint is {}. Connection rejected; review the server identity before continuing.",
                 host.server, host.port, observed, approved
@@ -232,9 +234,8 @@ impl fmt::Display for HostTrustError {
         match self {
             Self::IdentityProbe(error) => error.fmt(formatter),
             Self::Store(error) => error.fmt(formatter),
-            Self::FirstUseApprovalRequired => formatter.write_str(
-                "SSH host identity requires explicit approval before any transfer",
-            ),
+            Self::FirstUseApprovalRequired => formatter
+                .write_str("SSH host identity requires explicit approval before any transfer"),
             Self::ChangedFingerprintRejected => formatter.write_str(
                 "SSH host identity changed and was rejected; review the server fingerprint",
             ),
@@ -276,7 +277,11 @@ impl SshHostTrustController {
                 host,
                 fingerprint: observed,
             },
-            Some(approved) => HostTrustDecision::ChangedFingerprint { host, approved, observed },
+            Some(approved) => HostTrustDecision::ChangedFingerprint {
+                host,
+                approved,
+                observed,
+            },
         })
     }
 
@@ -315,8 +320,8 @@ impl SshHostTrustController {
 #[cfg(test)]
 mod tests {
     use crate::{
-        HostTrustDecision, HostTrustError, HostTrustMode, Peer, RunEvidenceStore, SshAuthentication,
-        SshHost, SshHostFingerprint, SshHostIdentityError, SshHostIdentityProbe,
+        HostTrustDecision, HostTrustError, HostTrustMode, Peer, RunEvidenceStore,
+        SshAuthentication, SshHost, SshHostFingerprint, SshHostIdentityError, SshHostIdentityProbe,
         SshHostTrustController, SshPeer,
     };
 
@@ -365,7 +370,11 @@ mod tests {
             controller.pre_mutation_permit(&peer(), &FixedProbe(fingerprint(1))),
             Err(HostTrustError::FirstUseApprovalRequired),
         );
-        assert!(decision.to_string().contains("Explicit approval is required"));
+        assert!(
+            decision
+                .to_string()
+                .contains("Explicit approval is required")
+        );
         assert!(decision.to_string().contains(&fingerprint(1).to_string()));
     }
 
@@ -381,7 +390,13 @@ mod tests {
         let unchanged = controller
             .inspect(&peer(), &FixedProbe(fingerprint(1)))
             .expect("fingerprint inspection should succeed");
-        assert_eq!(unchanged, HostTrustDecision::Approved { host: host.clone(), fingerprint: fingerprint(1) });
+        assert_eq!(
+            unchanged,
+            HostTrustDecision::Approved {
+                host: host.clone(),
+                fingerprint: fingerprint(1)
+            }
+        );
         assert!(unchanged.is_approved());
         let permit = controller
             .pre_mutation_permit(&peer(), &FixedProbe(fingerprint(1)))

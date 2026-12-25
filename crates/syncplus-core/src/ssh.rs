@@ -1,6 +1,5 @@
 use std::{
-    fmt,
-    fs,
+    fmt, fs,
     path::{Path, PathBuf},
 };
 
@@ -90,10 +89,7 @@ impl DesktopKeyring {
         SSH_KEYRING_SERVICE
     }
 
-    fn entry(
-        self,
-        reference: &SavedSecretReference,
-    ) -> Result<keyring::Entry, SecretStoreError> {
+    fn entry(self, reference: &SavedSecretReference) -> Result<keyring::Entry, SecretStoreError> {
         keyring::Entry::new(SSH_KEYRING_SERVICE, reference.as_str()).map_err(map_keyring_error)
     }
 }
@@ -110,8 +106,12 @@ impl SecretStore for DesktopKeyring {
     }
 
     fn load(&self, reference: &SavedSecretReference) -> Result<SecretValue, SecretStoreError> {
-        self.entry(reference)
-            .and_then(|entry| entry.get_password().map(SecretValue::new).map_err(map_keyring_error))
+        self.entry(reference).and_then(|entry| {
+            entry
+                .get_password()
+                .map(SecretValue::new)
+                .map_err(map_keyring_error)
+        })
     }
 
     fn delete(&self, reference: &SavedSecretReference) -> Result<(), SecretStoreError> {
@@ -212,9 +212,14 @@ pub enum PasswordSource {
 /// There is deliberately no retry or fallback method in this type.
 #[derive(Clone, PartialEq, Eq)]
 pub enum ResolvedSshCredential {
-    Key { identity: PathBuf },
+    Key {
+        identity: PathBuf,
+    },
     Agent,
-    Password { source: PasswordSource, secret: SecretValue },
+    Password {
+        source: PasswordSource,
+        secret: SecretValue,
+    },
 }
 
 impl fmt::Debug for ResolvedSshCredential {
@@ -331,13 +336,18 @@ impl<S: SecretStore> CredentialResolver<S> {
                 if mode == SshRunMode::Unattended {
                     return Err(CredentialResolutionError::PromptRequiredForUnattended);
                 }
-                let provider = askpass.ok_or(CredentialResolutionError::InteractivePromptUnavailable)?;
-                let secret = provider.prompt("SSH password").map_err(|error| match error {
-                    AskpassError::Cancelled => CredentialResolutionError::InteractivePromptCancelled,
-                    AskpassError::Unavailable | AskpassError::Failed => {
-                        CredentialResolutionError::InteractivePromptUnavailable
-                    }
-                })?;
+                let provider =
+                    askpass.ok_or(CredentialResolutionError::InteractivePromptUnavailable)?;
+                let secret = provider
+                    .prompt("SSH password")
+                    .map_err(|error| match error {
+                        AskpassError::Cancelled => {
+                            CredentialResolutionError::InteractivePromptCancelled
+                        }
+                        AskpassError::Unavailable | AskpassError::Failed => {
+                            CredentialResolutionError::InteractivePromptUnavailable
+                        }
+                    })?;
                 Ok(ResolvedSshCredential::Password {
                     source: PasswordSource::InteractiveAskpass,
                     secret,
@@ -362,7 +372,10 @@ mod tests {
     use std::{
         collections::HashMap,
         path::PathBuf,
-        sync::{atomic::{AtomicUsize, Ordering}, Mutex},
+        sync::{
+            Mutex,
+            atomic::{AtomicUsize, Ordering},
+        },
     };
 
     use crate::{
@@ -419,7 +432,10 @@ mod tests {
 
     impl FakeAskpass {
         fn returning(response: Result<SecretValue, AskpassError>) -> Self {
-            Self { calls: AtomicUsize::new(0), response: Mutex::new(response) }
+            Self {
+                calls: AtomicUsize::new(0),
+                response: Mutex::new(response),
+            }
         }
 
         fn calls(&self) -> usize {
@@ -488,7 +504,10 @@ mod tests {
 
         assert!(matches!(
             credential,
-            ResolvedSshCredential::Password { source: PasswordSource::InteractiveAskpass, .. }
+            ResolvedSshCredential::Password {
+                source: PasswordSource::InteractiveAskpass,
+                ..
+            }
         ));
         assert_eq!(prompt.calls(), 1);
         assert!(!format!("{credential:?}").contains("not-for-logs"));
@@ -504,7 +523,10 @@ mod tests {
             .resolve(&ssh_peer, SshRunMode::Unattended, Some(&prompt))
             .expect_err("unattended runs must not prompt");
 
-        assert_eq!(error, CredentialResolutionError::PromptRequiredForUnattended);
+        assert_eq!(
+            error,
+            CredentialResolutionError::PromptRequiredForUnattended
+        );
         assert_eq!(prompt.calls(), 0);
         assert!(error.to_string().contains("noninteractive credential"));
     }
@@ -525,7 +547,10 @@ mod tests {
 
         assert!(matches!(
             credential,
-            ResolvedSshCredential::Password { source: PasswordSource::SavedSecret, .. }
+            ResolvedSshCredential::Password {
+                source: PasswordSource::SavedSecret,
+                ..
+            }
         ));
         assert!(!format!("{ssh_peer:?}").contains("not-for-logs"));
         assert!(!format!("{credential:?}").contains("not-for-logs"));
@@ -594,7 +619,10 @@ mod tests {
     #[test]
     fn saved_secret_failure_is_reported_without_prompt_fallback() {
         let reference = SavedSecretReference::new("backup-password").expect("valid reference");
-        let store = FakeSecretStore { values: Mutex::new(HashMap::new()), fail_load: true };
+        let store = FakeSecretStore {
+            values: Mutex::new(HashMap::new()),
+            fail_load: true,
+        };
         let resolver = CredentialResolver::new(store);
         let prompt = FakeAskpass::returning(Ok(SecretValue::new("not-for-logs")));
         let ssh_peer = peer(SshAuthentication::SavedPassword(reference), None);

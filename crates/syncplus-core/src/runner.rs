@@ -59,10 +59,16 @@ pub enum ProcessError {
 impl std::fmt::Display for ProcessError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Spawn(reason) => write!(formatter, "could not start controlled process: {reason}"),
+            Self::Spawn(reason) => {
+                write!(formatter, "could not start controlled process: {reason}")
+            }
             Self::Io(reason) => write!(formatter, "controlled process I/O failed: {reason}"),
-            Self::ProcessGroup(reason) => write!(formatter, "process-group operation failed: {reason}"),
-            Self::OutputReader(reason) => write!(formatter, "process output could not be read: {reason}"),
+            Self::ProcessGroup(reason) => {
+                write!(formatter, "process-group operation failed: {reason}")
+            }
+            Self::OutputReader(reason) => {
+                write!(formatter, "process output could not be read: {reason}")
+            }
             Self::OrphanedProcessGroup => {
                 formatter.write_str("controlled process group did not terminate cleanly")
             }
@@ -112,7 +118,9 @@ impl ProcessSupervisor {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         configure_process_group(&mut command)?;
-        let mut child = command.spawn().map_err(|error| ProcessError::Spawn(error.to_string()))?;
+        let mut child = command
+            .spawn()
+            .map_err(|error| ProcessError::Spawn(error.to_string()))?;
         let process_group_id = child.id() as i32;
         let stdout = match child.stdout.take() {
             Some(stdout) => stdout,
@@ -180,11 +188,7 @@ impl ProcessSupervisor {
         };
 
         let cleanup = if process_group_exists(process_group_id) {
-            cleanup_process_group(
-                process_group_id,
-                self.termination_grace,
-                self.poll_interval,
-            )
+            cleanup_process_group(process_group_id, self.termination_grace, self.poll_interval)
         } else {
             Ok(())
         };
@@ -460,7 +464,10 @@ mod tests {
     use std::{
         fs,
         path::PathBuf,
-        sync::{atomic::{AtomicBool, Ordering}, Arc},
+        sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        },
         thread,
         time::Duration,
     };
@@ -471,10 +478,8 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn cancellation_terminates_the_process_group_without_orphans() {
-        let marker = std::env::temp_dir().join(format!(
-            "syncplus-runner-child-{}",
-            std::process::id()
-        ));
+        let marker =
+            std::env::temp_dir().join(format!("syncplus-runner-child-{}", std::process::id()));
         let script = format!(
             "trap '' TERM; sleep 30 & child=$!; echo $child > '{}'; wait",
             marker.display()

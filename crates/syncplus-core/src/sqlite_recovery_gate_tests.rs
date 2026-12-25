@@ -10,11 +10,11 @@ use std::{
 use flate2::read::GzDecoder;
 
 use crate::{
-    ActionReason, ApplicationMode, ApplicationSettings, AuthorizationSnapshot, ContentProof,
-    CompletionReconciliation, DatabaseBackupManager, DeletionMethod, FileIdentity, FreshAnalysis,
-    CollisionSafeRestore, CredentialResolutionError, CredentialResolver, HostTrustDecision,
-    ItemType, JournalEvent, LocalPrecheckProbe, MetadataRequirements, Peer, PeerSide,
-    PlanActionKind, PlanRecord, PreActionState, RecoveryEvidence, RecoveryMethod,
+    ActionReason, ApplicationMode, ApplicationSettings, AuthorizationSnapshot,
+    CollisionSafeRestore, CompletionReconciliation, ContentProof, CredentialResolutionError,
+    CredentialResolver, DatabaseBackupManager, DeletionMethod, FileIdentity, FreshAnalysis,
+    HostTrustDecision, ItemType, JournalEvent, LocalPrecheckProbe, MetadataRequirements, Peer,
+    PeerSide, PlanActionKind, PlanRecord, PreActionState, RecoveryEvidence, RecoveryMethod,
     RecoveryProvenance, RunEvidenceStore, RunId, RunReportStatus, RunSnapshot,
     SavedSecretReference, ScheduleDefinition, SecretStore, SecretStoreError, SecretValue,
     SshAuthentication, SshHost, SshHostFingerprint, SshHostIdentityError, SshHostIdentityProbe,
@@ -51,10 +51,7 @@ impl SecretStore for MissingSecretStore {
 struct FixedFingerprint(SshHostFingerprint);
 
 impl SshHostIdentityProbe for FixedFingerprint {
-    fn probe(
-        &self,
-        _peer: &crate::SshPeer,
-    ) -> Result<SshHostFingerprint, SshHostIdentityError> {
+    fn probe(&self, _peer: &crate::SshPeer) -> Result<SshHostFingerprint, SshHostIdentityError> {
         Ok(self.0)
     }
 }
@@ -212,8 +209,11 @@ fn sqlite_recovery_gate_round_trips_all_evidence_and_nonsecret_configuration() {
     fs::create_dir_all(fixture.recovery()).expect("create recovery");
     fs::write(fixture.source().join("secret.txt"), SECRET_FILE_CONTENT)
         .expect("write source fixture");
-    fs::write(fixture.destination().join("secret.txt"), SECRET_FILE_CONTENT)
-        .expect("write destination fixture");
+    fs::write(
+        fixture.destination().join("secret.txt"),
+        SECRET_FILE_CONTENT,
+    )
+    .expect("write destination fixture");
 
     let editable_profile = local_profile("gate profile", &fixture.source(), &fixture.destination());
     let ssh = ssh_profile("SSH profile");
@@ -224,13 +224,18 @@ fn sqlite_recovery_gate_round_trips_all_evidence_and_nonsecret_configuration() {
 
     let mut store = RunEvidenceStore::open(&fixture.database()).expect("open application database");
     store
-        .save_settings(&ApplicationSettings::new(ApplicationMode::Advanced, ThemePreference::Dark))
+        .save_settings(&ApplicationSettings::new(
+            ApplicationMode::Advanced,
+            ThemePreference::Dark,
+        ))
         .expect("persist settings");
     let profile_id = store
         .create_profile(&editable_profile)
         .expect("persist local Sync Profile")
         .id();
-    store.create_profile(&ssh).expect("persist SSH Sync Profile");
+    store
+        .create_profile(&ssh)
+        .expect("persist SSH Sync Profile");
     store
         .update_schedule(
             profile_id,
@@ -272,23 +277,30 @@ fn sqlite_recovery_gate_round_trips_all_evidence_and_nonsecret_configuration() {
             &FixedFingerprint(SshHostFingerprint::sha256([0x2b; 32])),
         )
         .expect("inspect changed fingerprint");
-    assert!(matches!(changed, HostTrustDecision::ChangedFingerprint { .. }));
+    assert!(matches!(
+        changed,
+        HostTrustDecision::ChangedFingerprint { .. }
+    ));
     assert!(!changed.is_approved());
 
-    let snapshot = RunSnapshot::from_profile(
-        run_id,
-        &editable_profile,
-        AuthorizationSnapshot::default(),
-    )
-    .expect("freeze profile snapshot");
-    store.begin_run(&snapshot).expect("persist Profile Snapshot");
+    let snapshot =
+        RunSnapshot::from_profile(run_id, &editable_profile, AuthorizationSnapshot::default())
+            .expect("freeze profile snapshot");
+    store
+        .begin_run(&snapshot)
+        .expect("persist Profile Snapshot");
 
-    let edited_profile = editable_profile.clone().with_exclusion("changed-after-run/");
+    let edited_profile = editable_profile
+        .clone()
+        .with_exclusion("changed-after-run/");
     store
         .update_profile(profile_id, &edited_profile)
         .expect("edit profile after run start");
     assert_eq!(
-        store.load_snapshot(run_id).expect("load frozen snapshot").profile(),
+        store
+            .load_snapshot(run_id)
+            .expect("load frozen snapshot")
+            .profile(),
         &editable_profile,
         "Profile Snapshot must not follow later UI edits"
     );
@@ -352,10 +364,8 @@ fn sqlite_recovery_gate_round_trips_all_evidence_and_nonsecret_configuration() {
 
     let collision_recovered = fixture.recovery().join("collision-recovered");
     let collision_destination = fixture.source().join("collision.txt");
-    fs::write(&collision_recovered, b"recovered bytes")
-        .expect("write collision recovery item");
-    fs::write(&collision_destination, b"newer user bytes")
-        .expect("write collision target");
+    fs::write(&collision_recovered, b"recovered bytes").expect("write collision recovery item");
+    fs::write(&collision_destination, b"newer user bytes").expect("write collision target");
     let collision_provenance = RecoveryProvenance::new(
         "source",
         fixture.source(),
@@ -392,8 +402,8 @@ fn sqlite_recovery_gate_round_trips_all_evidence_and_nonsecret_configuration() {
         .append_event(run_id, JournalEvent::Started { action_id: 1 })
         .expect("persist started boundary");
     drop(store);
-    let mut store = RunEvidenceStore::open(&fixture.database())
-        .expect("reopen after durable action boundary");
+    let mut store =
+        RunEvidenceStore::open(&fixture.database()).expect("reopen after durable action boundary");
     store
         .append_event(
             run_id,
@@ -408,7 +418,9 @@ fn sqlite_recovery_gate_round_trips_all_evidence_and_nonsecret_configuration() {
         &editable_profile,
         &peer_a,
         &analysis,
-        &store.load_journal(run_id).expect("load journal for reconciliation"),
+        &store
+            .load_journal(run_id)
+            .expect("load journal for reconciliation"),
     );
     store
         .record_reconciliation(run_id, &reconciliation)
@@ -417,7 +429,12 @@ fn sqlite_recovery_gate_round_trips_all_evidence_and_nonsecret_configuration() {
     let report = store.load_report(run_id).expect("load Run Report");
     assert_eq!(report.status(), RunReportStatus::RecoveryReview);
     assert!(!format!("{report:?}").contains(std::str::from_utf8(SECRET_FILE_CONTENT).unwrap()));
-    assert!(store.load_reconciliation(run_id).expect("load reconciliation").is_some());
+    assert!(
+        store
+            .load_reconciliation(run_id)
+            .expect("load reconciliation")
+            .is_some()
+    );
     let journal = store.load_journal(run_id).expect("load journal");
     assert_eq!(journal.len(), 1);
     assert_eq!(journal[0].last_phase(), RECOVERY_REVIEW_PHASE);
@@ -437,7 +454,13 @@ fn sqlite_recovery_gate_round_trips_all_evidence_and_nonsecret_configuration() {
     imported
         .import_configuration(&exported)
         .expect("import nonsecret configuration");
-    assert_eq!(imported.list_profiles().expect("list imported profiles").len(), 2);
+    assert_eq!(
+        imported
+            .list_profiles()
+            .expect("list imported profiles")
+            .len(),
+        2
+    );
 
     let manager = fixture.backup_manager();
     let backup = manager
@@ -452,8 +475,8 @@ fn sqlite_recovery_gate_round_trips_all_evidence_and_nonsecret_configuration() {
             assert_bytes_do_not_contain(&sidecar_path, SECRET_FILE_CONTENT);
         }
     }
-    let reopened = RunEvidenceStore::open(&fixture.database())
-        .expect("reopen application database");
+    let reopened =
+        RunEvidenceStore::open(&fixture.database()).expect("reopen application database");
     assert_eq!(
         reopened.load_settings().expect("reload settings"),
         ApplicationSettings::new(ApplicationMode::Advanced, ThemePreference::Dark)
@@ -471,7 +494,10 @@ fn sqlite_recovery_gate_round_trips_all_evidence_and_nonsecret_configuration() {
         Some(fingerprint)
     );
     assert_eq!(
-        reopened.load_report(run_id).expect("reload report").status(),
+        reopened
+            .load_report(run_id)
+            .expect("reload report")
+            .status(),
         RunReportStatus::RecoveryReview
     );
     assert_eq!(
@@ -493,13 +519,20 @@ fn sqlite_recovery_gate_quarantines_corruption_and_restores_a_reviewable_databas
     fs::create_dir_all(fixture.source()).expect("create source");
     fs::create_dir_all(fixture.destination()).expect("create destination");
 
-    let profile = local_profile("protected profile", &fixture.source(), &fixture.destination());
+    let profile = local_profile(
+        "protected profile",
+        &fixture.source(),
+        &fixture.destination(),
+    );
     let run_id = RunId::new(8501);
     let snapshot = RunSnapshot::from_profile(run_id, &profile, AuthorizationSnapshot::default())
         .expect("create snapshot");
     let mut store = RunEvidenceStore::open(&fixture.database()).expect("open database");
     store
-        .save_settings(&ApplicationSettings::new(ApplicationMode::Advanced, ThemePreference::Light))
+        .save_settings(&ApplicationSettings::new(
+            ApplicationMode::Advanced,
+            ThemePreference::Light,
+        ))
         .expect("save settings");
     store.create_profile(&profile).expect("save profile");
     store.begin_run(&snapshot).expect("save snapshot");
@@ -529,11 +562,26 @@ fn sqlite_recovery_gate_quarantines_corruption_and_restores_a_reviewable_databas
         .create_validated_backup(store.connection())
         .expect("create validated backup");
     assert!(backup.path().is_file());
-    assert_eq!(manager.list_validated_backups().expect("list backups").len(), 1);
+    assert_eq!(
+        manager
+            .list_validated_backups()
+            .expect("list backups")
+            .len(),
+        1
+    );
     let invalid_backup = fixture.root.join("backups/syncplus-invalid.sqlite.gz");
     fs::write(&invalid_backup, b"not a SQLite backup").expect("write invalid backup");
-    assert_eq!(manager.list_validated_backups().expect("filter invalid backup").len(), 1);
-    assert!(invalid_backup.is_file(), "invalid evidence must remain available for diagnosis");
+    assert_eq!(
+        manager
+            .list_validated_backups()
+            .expect("filter invalid backup")
+            .len(),
+        1
+    );
+    assert!(
+        invalid_backup.is_file(),
+        "invalid evidence must remain available for diagnosis"
+    );
     drop(store);
 
     fs::write(fixture.database(), b"corrupt live SQLite database")
@@ -554,15 +602,34 @@ fn sqlite_recovery_gate_quarantines_corruption_and_restores_a_reviewable_databas
             .is_some_and(|name| name.starts_with("syncplus-corrupt-"))),
         "the corrupt live database must be retained in quarantine"
     );
-    assert_eq!(manager.list_validated_backups().expect("protected backups").len(), 1);
+    assert_eq!(
+        manager
+            .list_validated_backups()
+            .expect("protected backups")
+            .len(),
+        1
+    );
 
     let reopened = RunEvidenceStore::open(&fixture.database()).expect("open restored database");
-    assert_eq!(reopened.list_profiles().expect("restored profiles").len(), 1);
     assert_eq!(
-        reopened.load_report(run_id).expect("restored report").status(),
+        reopened.list_profiles().expect("restored profiles").len(),
+        1
+    );
+    assert_eq!(
+        reopened
+            .load_report(run_id)
+            .expect("restored report")
+            .status(),
         RunReportStatus::CompletedWithReviewRequired
     );
-    assert!(fixture.database().metadata().expect("database metadata").len() > 0);
+    assert!(
+        fixture
+            .database()
+            .metadata()
+            .expect("database metadata")
+            .len()
+            > 0
+    );
     assert_bytes_do_not_contain(&fixture.database(), SECRET_FILE_CONTENT);
 
     #[cfg(unix)]
@@ -597,8 +664,8 @@ fn sqlite_recovery_gate_preserves_concurrent_records_and_filesystem_boundary_unc
 
     let workers = 4;
     {
-        let store = RunEvidenceStore::open(&fixture.database())
-            .expect("initialize concurrent database");
+        let store =
+            RunEvidenceStore::open(&fixture.database()).expect("initialize concurrent database");
         drop(store);
     }
     let barrier = Arc::new(Barrier::new(workers));
@@ -633,13 +700,12 @@ fn sqlite_recovery_gate_preserves_concurrent_records_and_filesystem_boundary_unc
                 )
                 .expect("persist concurrent schedule");
             let run_id = store.next_run_id().expect("reserve concurrent run id");
-            let snapshot = RunSnapshot::from_profile(
-                run_id,
-                &profile,
-                AuthorizationSnapshot::default(),
-            )
-            .expect("freeze concurrent snapshot");
-            store.begin_run(&snapshot).expect("persist concurrent snapshot");
+            let snapshot =
+                RunSnapshot::from_profile(run_id, &profile, AuthorizationSnapshot::default())
+                    .expect("freeze concurrent snapshot");
+            store
+                .begin_run(&snapshot)
+                .expect("persist concurrent snapshot");
             store
                 .append_event(
                     run_id,
@@ -673,18 +739,28 @@ fn sqlite_recovery_gate_preserves_concurrent_records_and_filesystem_boundary_unc
 
     let store = RunEvidenceStore::open(&fixture.database()).expect("reopen concurrent database");
     assert_eq!(
-        store.list_profiles().expect("list concurrent profiles").len(),
+        store
+            .list_profiles()
+            .expect("list concurrent profiles")
+            .len(),
         workers
     );
     assert_eq!(
-        store.list_run_reports().expect("list concurrent reports").len(),
+        store
+            .list_run_reports()
+            .expect("list concurrent reports")
+            .len(),
         workers
     );
-    assert!(store
-        .list_profiles()
-        .expect("reload concurrent profiles")
-        .iter()
-        .all(|profile| profile.schedule().is_some_and(|schedule| schedule.enabled())));
+    assert!(
+        store
+            .list_profiles()
+            .expect("reload concurrent profiles")
+            .iter()
+            .all(|profile| profile
+                .schedule()
+                .is_some_and(|schedule| schedule.enabled()))
+    );
     for run_id in run_ids {
         let report = store.load_report(run_id).expect("load concurrent report");
         assert_eq!(report.status(), RunReportStatus::RecoveryReview);
@@ -697,16 +773,19 @@ fn sqlite_recovery_gate_preserves_concurrent_records_and_filesystem_boundary_unc
 
     let source_file = fixture.source().join("filesystem-boundary.txt");
     let destination_file = fixture.destination().join("filesystem-boundary.txt");
-    fs::write(&source_file, b"filesystem operation completed before the journal failed")
-        .expect("write boundary source");
+    fs::write(
+        &source_file,
+        b"filesystem operation completed before the journal failed",
+    )
+    .expect("write boundary source");
     let boundary_profile = local_profile(
         "boundary profile",
         &fixture.source(),
         &fixture.destination(),
     );
     let boundary_run = RunId::new(8510);
-    let mut boundary_store = RunEvidenceStore::open(&fixture.database())
-        .expect("open boundary database");
+    let mut boundary_store =
+        RunEvidenceStore::open(&fixture.database()).expect("open boundary database");
     boundary_store.fail_next_event_phase_for_test(COMPLETED_PHASE);
     let error = crate::RunWorkflow::new(RecoveryMethod::trash(fixture.recovery()))
         .execute(
@@ -719,8 +798,14 @@ fn sqlite_recovery_gate_preserves_concurrent_records_and_filesystem_boundary_unc
         )
         .expect_err("journal failure after filesystem install must be surfaced");
     assert!(matches!(error, crate::WorkflowError::Storage(_)));
-    assert!(source_file.is_file(), "source remains after uncertain completion");
-    assert!(destination_file.is_file(), "destination install already happened");
+    assert!(
+        source_file.is_file(),
+        "source remains after uncertain completion"
+    );
+    assert!(
+        destination_file.is_file(),
+        "destination install already happened"
+    );
     assert_eq!(
         boundary_store
             .load_report(boundary_run)
@@ -735,8 +820,11 @@ fn sqlite_recovery_gate_preserves_concurrent_records_and_filesystem_boundary_unc
     fs::create_dir_all(safe_fixture.recovery()).expect("create Safe Delete recovery");
     let safe_delete_source = safe_fixture.source().join("safe-delete-boundary.txt");
     let safe_delete_recovery = safe_fixture.recovery().join("safe-delete-boundary.txt");
-    fs::write(&safe_delete_source, b"verified removal before journal failure")
-        .expect("write Safe Delete source");
+    fs::write(
+        &safe_delete_source,
+        b"verified removal before journal failure",
+    )
+    .expect("write Safe Delete source");
     let safe_delete_profile = safe_delete_profile(
         "Safe Delete boundary",
         &safe_fixture.source(),
@@ -746,18 +834,25 @@ fn sqlite_recovery_gate_preserves_concurrent_records_and_filesystem_boundary_unc
     let mut safe_delete_store = RunEvidenceStore::open(&safe_fixture.database())
         .expect("open Safe Delete boundary database");
     safe_delete_store.fail_next_event_phase_for_test(REMOVAL_COMPLETED_PHASE);
-    let safe_delete_report = crate::RunWorkflow::new(RecoveryMethod::trash(safe_fixture.recovery()))
-        .execute(
-            safe_delete_run,
-            &safe_delete_profile,
-            &LocalPrecheckProbe::default(),
-            |_| true,
-            &mut safe_delete_store,
-            || false,
-        )
-        .expect("removal uncertainty must become a reviewable report");
-    assert!(!safe_delete_source.exists(), "verified removal already happened");
-    assert!(safe_delete_recovery.is_file(), "recovery item must remain available");
+    let safe_delete_report =
+        crate::RunWorkflow::new(RecoveryMethod::trash(safe_fixture.recovery()))
+            .execute(
+                safe_delete_run,
+                &safe_delete_profile,
+                &LocalPrecheckProbe::default(),
+                |_| true,
+                &mut safe_delete_store,
+                || false,
+            )
+            .expect("removal uncertainty must become a reviewable report");
+    assert!(
+        !safe_delete_source.exists(),
+        "verified removal already happened"
+    );
+    assert!(
+        safe_delete_recovery.is_file(),
+        "recovery item must remain available"
+    );
     assert_eq!(
         fs::read(&safe_delete_recovery).expect("read recovered Safe Delete item"),
         b"verified removal before journal failure"

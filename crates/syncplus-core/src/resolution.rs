@@ -72,13 +72,19 @@ impl ConflictDecision {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConflictResolutionError {
-    MissingDecision { relative_path: PathBuf },
-    UnknownConflict { relative_path: PathBuf },
+    MissingDecision {
+        relative_path: PathBuf,
+    },
+    UnknownConflict {
+        relative_path: PathBuf,
+    },
     UnavailableResolution {
         relative_path: PathBuf,
         resolution: ConflictResolution,
     },
-    DuplicateDecision { relative_path: PathBuf },
+    DuplicateDecision {
+        relative_path: PathBuf,
+    },
     FinalConfirmationRequired,
 }
 
@@ -86,10 +92,16 @@ impl fmt::Display for ConflictResolutionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingDecision { relative_path } => {
-                write!(formatter, "Mirror conflict has no resolution: {relative_path:?}")
+                write!(
+                    formatter,
+                    "Mirror conflict has no resolution: {relative_path:?}"
+                )
             }
             Self::UnknownConflict { relative_path } => {
-                write!(formatter, "resolution targets an unknown Mirror conflict: {relative_path:?}")
+                write!(
+                    formatter,
+                    "resolution targets an unknown Mirror conflict: {relative_path:?}"
+                )
             }
             Self::UnavailableResolution {
                 relative_path,
@@ -99,11 +111,13 @@ impl fmt::Display for ConflictResolutionError {
                 "resolution {resolution:?} is not available for Mirror conflict {relative_path:?}"
             ),
             Self::DuplicateDecision { relative_path } => {
-                write!(formatter, "Mirror conflict has more than one resolution: {relative_path:?}")
+                write!(
+                    formatter,
+                    "Mirror conflict has more than one resolution: {relative_path:?}"
+                )
             }
-            Self::FinalConfirmationRequired => {
-                formatter.write_str("final Execution Confirmation is required before applying resolutions")
-            }
+            Self::FinalConfirmationRequired => formatter
+                .write_str("final Execution Confirmation is required before applying resolutions"),
         }
     }
 }
@@ -150,9 +164,7 @@ impl ConflictResolutionAction {
                 Some(PeerSide::PeerB),
                 Some(PeerSide::PeerA),
             ),
-            ConflictResolution::PreserveBoth => {
-                (ResolutionOperation::PreserveBoth, None, None)
-            }
+            ConflictResolution::PreserveBoth => (ResolutionOperation::PreserveBoth, None, None),
             ConflictResolution::RenamePreserveForReview => {
                 (ResolutionOperation::RenamePreserveForReview, None, None)
             }

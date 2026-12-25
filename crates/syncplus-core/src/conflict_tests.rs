@@ -49,7 +49,11 @@ fn file(path: &str, size: u64, hash: Option<u8>) -> InventorySnapshotItem {
     )
 }
 
-fn inventory(name: &str, root: &Path, items: Vec<InventorySnapshotItem>) -> SourceInventorySnapshot {
+fn inventory(
+    name: &str,
+    root: &Path,
+    items: Vec<InventorySnapshotItem>,
+) -> SourceInventorySnapshot {
     SourceInventorySnapshot::from_parts(name.to_owned(), root.to_path_buf(), items)
 }
 
@@ -59,11 +63,8 @@ fn same_path_differences_are_read_only_conflicts_with_both_versions() {
     let peer_a = inventory("A", roots.path(), vec![file("same.txt", 4, Some(1))]);
     let peer_b = inventory("B", roots.path(), vec![file("same.txt", 4, Some(2))]);
 
-    let review = ConflictReview::from_inventories(
-        &peer_a,
-        &peer_b,
-        MetadataRequirements::default(),
-    );
+    let review =
+        ConflictReview::from_inventories(&peer_a, &peer_b, MetadataRequirements::default());
 
     let conflict = review
         .entries()
@@ -72,8 +73,18 @@ fn same_path_differences_are_read_only_conflicts_with_both_versions() {
         .expect("same-path difference should be reviewed");
     assert!(conflict.is_read_only());
     assert_eq!(conflict.evidence().len(), 2);
-    assert!(conflict.evidence().iter().any(|e| e.side() == PeerSide::PeerA));
-    assert!(conflict.evidence().iter().any(|e| e.side() == PeerSide::PeerB));
+    assert!(
+        conflict
+            .evidence()
+            .iter()
+            .any(|e| e.side() == PeerSide::PeerA)
+    );
+    assert!(
+        conflict
+            .evidence()
+            .iter()
+            .any(|e| e.side() == PeerSide::PeerB)
+    );
 }
 
 #[test]
@@ -96,11 +107,8 @@ fn enabled_metadata_difference_is_a_conflict_even_when_content_matches() {
         )],
     );
 
-    let review = ConflictReview::from_inventories(
-        &peer_a,
-        &peer_b,
-        MetadataRequirements::default(),
-    );
+    let review =
+        ConflictReview::from_inventories(&peer_a, &peer_b, MetadataRequirements::default());
 
     let conflict = review
         .entries()
@@ -138,11 +146,8 @@ fn review_classifies_text_binary_large_and_unreadable_files_safely() {
         ],
     );
 
-    let review = ConflictReview::from_inventories(
-        &peer_a,
-        &peer_b,
-        MetadataRequirements::default(),
-    );
+    let review =
+        ConflictReview::from_inventories(&peer_a, &peer_b, MetadataRequirements::default());
 
     for (path, expected) in [
         ("text.txt", FileReviewClassification::Text),
@@ -155,7 +160,12 @@ fn review_classifies_text_binary_large_and_unreadable_files_safely() {
             .iter()
             .find(|entry| entry.relative_path() == Path::new(path))
             .expect("same-path conflict should be present");
-        assert!(entry.evidence().iter().all(|e| e.classification() == expected));
+        assert!(
+            entry
+                .evidence()
+                .iter()
+                .all(|e| e.classification() == expected)
+        );
     }
 }
 
@@ -165,11 +175,8 @@ fn same_hash_at_different_paths_is_only_a_duplicate_or_rename_candidate() {
     let peer_a = inventory("A", roots.path(), vec![file("old.txt", 4, Some(1))]);
     let peer_b = inventory("B", roots.path(), vec![file("new.txt", 4, Some(1))]);
 
-    let review = ConflictReview::from_inventories(
-        &peer_a,
-        &peer_b,
-        MetadataRequirements::default(),
-    );
+    let review =
+        ConflictReview::from_inventories(&peer_a, &peer_b, MetadataRequirements::default());
 
     let candidate = review
         .entries()
@@ -205,5 +212,8 @@ fn destination_compatibility_uses_the_same_read_only_review_boundary() {
         .find(|entry| entry.kind() == ConflictKind::DestinationCompatibility)
         .expect("destination compatibility should be reviewable");
     assert!(entry.is_read_only());
-    assert_eq!(entry.compatibility_rule(), Some(NamingRule::CaseInsensitiveCollision));
+    assert_eq!(
+        entry.compatibility_rule(),
+        Some(NamingRule::CaseInsensitiveCollision)
+    );
 }

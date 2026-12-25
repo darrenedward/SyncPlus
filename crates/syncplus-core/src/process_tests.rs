@@ -4,9 +4,9 @@ use crate::{
     AnalysisError, AnalysisOutcome, ApplicationMode, AuthorizationSnapshot, DeletionMethod,
     FreshAnalysis, InventoryItem, ItemMetadata, ItemType, MetadataRequirements, OneWaySource, Peer,
     ProcessArgument, ProcessSpecError, ProcessSpecification, RemoteHelperInvocation,
-    RemoteHelperKind, RsyncFlag, RunId, RunSnapshot, SourceInventory, SshAuthentication, SshPeer,
-    SshPeerError, SyncMode, SyncOptions, SyncProfile,
-    SpecialistMetadataRequirements,
+    RemoteHelperKind, RsyncFlag, RunId, RunSnapshot, SourceInventory,
+    SpecialistMetadataRequirements, SshAuthentication, SshPeer, SshPeerError, SyncMode,
+    SyncOptions, SyncProfile,
 };
 
 fn profile(source: PathBuf, destination: PathBuf) -> SyncProfile {
@@ -48,18 +48,37 @@ fn specialist_metadata_is_named_and_disabled_by_default() {
     let defaults = MetadataRequirements::default().specialist_metadata();
     assert!(!defaults.any());
 
-    let specialist = MetadataRequirements::default().with_specialist_metadata(
-        SpecialistMetadataRequirements::new(true, true, true),
-    );
+    let specialist = MetadataRequirements::default()
+        .with_specialist_metadata(SpecialistMetadataRequirements::new(true, true, true));
     let specification = ProcessSpecification::from_profile(
-        &profile(PathBuf::from("/source"), PathBuf::from("/destination"))
-            .with_options(SyncOptions { metadata: specialist, ..SyncOptions::default() }),
+        &profile(PathBuf::from("/source"), PathBuf::from("/destination")).with_options(
+            SyncOptions {
+                metadata: specialist,
+                ..SyncOptions::default()
+            },
+        ),
     )
     .expect("named specialist options should validate");
-    assert!(specification.arguments().contains(&ProcessArgument::Flag(RsyncFlag::Owner)));
-    assert!(specification.arguments().contains(&ProcessArgument::Flag(RsyncFlag::Group)));
-    assert!(specification.arguments().contains(&ProcessArgument::Flag(RsyncFlag::Acls)));
-    assert!(specification.arguments().contains(&ProcessArgument::Flag(RsyncFlag::Xattrs)));
+    assert!(
+        specification
+            .arguments()
+            .contains(&ProcessArgument::Flag(RsyncFlag::Owner))
+    );
+    assert!(
+        specification
+            .arguments()
+            .contains(&ProcessArgument::Flag(RsyncFlag::Group))
+    );
+    assert!(
+        specification
+            .arguments()
+            .contains(&ProcessArgument::Flag(RsyncFlag::Acls))
+    );
+    assert!(
+        specification
+            .arguments()
+            .contains(&ProcessArgument::Flag(RsyncFlag::Xattrs))
+    );
 }
 
 #[test]
@@ -135,9 +154,8 @@ fn simple_mode_rejects_profiles_that_require_advanced_options() {
     ));
 
     let specialist_metadata = base.clone().with_options(SyncOptions {
-        metadata: MetadataRequirements::default().with_specialist_metadata(
-            SpecialistMetadataRequirements::new(true, true, true),
-        ),
+        metadata: MetadataRequirements::default()
+            .with_specialist_metadata(SpecialistMetadataRequirements::new(true, true, true)),
         ..SyncOptions::default()
     });
     assert!(matches!(
@@ -190,10 +208,12 @@ fn simple_mode_rejects_profiles_that_require_advanced_options() {
 
 #[test]
 fn mirror_is_explicit_and_rejects_one_way_deletion_options() {
-    let mirror = profile(PathBuf::from("/a"), PathBuf::from("/b"))
-        .with_mode(SyncMode::Mirror);
+    let mirror = profile(PathBuf::from("/a"), PathBuf::from("/b")).with_mode(SyncMode::Mirror);
     assert_eq!(mirror.mode(), SyncMode::Mirror);
-    assert_eq!(ProcessSpecification::from_profile(&mirror).unwrap().mode(), SyncMode::Mirror);
+    assert_eq!(
+        ProcessSpecification::from_profile(&mirror).unwrap().mode(),
+        SyncMode::Mirror
+    );
 
     let invalid = mirror.clone().with_options(SyncOptions {
         safe_delete: true,
@@ -221,14 +241,18 @@ fn peer_paths_are_single_structured_process_arguments() {
             .expect("valid peer paths should produce a specification");
     let invocation = specification.invocation().expect("One-Way invocation");
 
-    assert!(invocation
-        .arguments()
-        .iter()
-        .any(|argument| argument == source.as_os_str()));
-    assert!(invocation
-        .arguments()
-        .iter()
-        .any(|argument| argument == destination.as_os_str()));
+    assert!(
+        invocation
+            .arguments()
+            .iter()
+            .any(|argument| argument == source.as_os_str())
+    );
+    assert!(
+        invocation
+            .arguments()
+            .iter()
+            .any(|argument| argument == destination.as_os_str())
+    );
     assert_eq!(
         invocation
             .arguments()
@@ -237,19 +261,23 @@ fn peer_paths_are_single_structured_process_arguments() {
             .count(),
         1
     );
-    assert!(invocation
-        .arguments()
-        .iter()
-        .all(|argument| argument != std::ffi::OsStr::new("touch")));
+    assert!(
+        invocation
+            .arguments()
+            .iter()
+            .all(|argument| argument != std::ffi::OsStr::new("touch"))
+    );
 
     let end_of_options = invocation
         .arguments()
         .iter()
         .position(|argument| argument == std::ffi::OsStr::new("--"))
         .expect("the invocation must delimit options before peer paths");
-    assert!(invocation.arguments()[end_of_options + 1..]
-        .iter()
-        .all(|argument| argument != std::ffi::OsStr::new("--not-a-real-option")));
+    assert!(
+        invocation.arguments()[end_of_options + 1..]
+            .iter()
+            .all(|argument| argument != std::ffi::OsStr::new("--not-a-real-option"))
+    );
 }
 
 #[test]
@@ -278,10 +306,12 @@ fn local_to_ssh_profiles_use_structured_transport_and_remote_path_arguments() {
     assert!(invocation.arguments().iter().any(|argument| {
         argument == "--rsh=ssh -p 2222 -o IdentitiesOnly=yes -o IdentityAgent=none -o PreferredAuthentications=publickey -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no -i '/home/user/.ssh/id_sync'"
     }));
-    assert!(invocation
-        .arguments()
-        .iter()
-        .any(|argument| argument == std::ffi::OsStr::new("--protect-args")));
+    assert!(
+        invocation
+            .arguments()
+            .iter()
+            .any(|argument| argument == std::ffi::OsStr::new("--protect-args"))
+    );
     assert_eq!(
         invocation
             .arguments()
@@ -290,10 +320,12 @@ fn local_to_ssh_profiles_use_structured_transport_and_remote_path_arguments() {
             .count(),
         1
     );
-    assert!(invocation
-        .arguments()
-        .iter()
-        .all(|argument| argument != "touch"));
+    assert!(
+        invocation
+            .arguments()
+            .iter()
+            .all(|argument| argument != "touch")
+    );
     assert!(specification.preview().contains("backup.example.test:"));
     assert_eq!(
         specification
@@ -380,22 +412,22 @@ fn ssh_transport_disables_unselected_authentication_methods() {
             .invocation()
             .expect("One-Way invocation");
 
-        assert!(invocation
-            .arguments()
-            .iter()
-            .any(|argument| argument == expected_transport));
+        assert!(
+            invocation
+                .arguments()
+                .iter()
+                .any(|argument| argument == expected_transport)
+        );
     }
 }
 
 #[test]
 fn two_ssh_peers_are_rejected_before_process_construction() {
-    let error = ProcessSpecification::from_profile(
-        &SyncProfile::new(
-            "SSH topology",
-            ssh_peer("/srv/one"),
-            ssh_peer("/srv/two"),
-        ),
-    )
+    let error = ProcessSpecification::from_profile(&SyncProfile::new(
+        "SSH topology",
+        ssh_peer("/srv/one"),
+        ssh_peer("/srv/two"),
+    ))
     .expect_err("SSH-to-SSH is outside the supported topology");
 
     assert!(matches!(error, ProcessSpecError::UnsupportedSshTopology));
@@ -413,12 +445,10 @@ fn remote_peers_use_the_ssh_workflow_boundary_but_not_local_filesystem_analysis(
         FreshAnalysis::analyze(&profile),
         Err(AnalysisError::UnsupportedRemotePeer { peer }) if peer == "SSH peer"
     ));
-    assert!(RunSnapshot::from_profile(
-        RunId::new(1),
-        &profile,
-        AuthorizationSnapshot::default()
-    )
-    .is_ok());
+    assert!(
+        RunSnapshot::from_profile(RunId::new(1), &profile, AuthorizationSnapshot::default())
+            .is_ok()
+    );
 }
 
 #[test]
@@ -440,18 +470,22 @@ fn remote_sha256_helper_is_fixed_and_keeps_the_path_in_one_encoded_command_argum
     assert_eq!(helper.path(), path.as_path());
     assert_eq!(helper.invocation().program(), std::ffi::OsStr::new("ssh"));
     assert_eq!(helper.invocation().arguments().len(), 12);
-    assert!(helper
-        .invocation()
-        .arguments()
-        .last()
-        .expect("fixed remote command")
-        .to_string_lossy()
-        .starts_with("sha256sum -- "));
-    assert!(helper
-        .invocation()
-        .arguments()
-        .iter()
-        .all(|argument| argument != std::ffi::OsStr::new("touch")));
+    assert!(
+        helper
+            .invocation()
+            .arguments()
+            .last()
+            .expect("fixed remote command")
+            .to_string_lossy()
+            .starts_with("sha256sum -- ")
+    );
+    assert!(
+        helper
+            .invocation()
+            .arguments()
+            .iter()
+            .all(|argument| argument != std::ffi::OsStr::new("touch"))
+    );
     assert!(helper.invocation().preview().contains("sha256sum"));
 }
 
@@ -540,7 +574,9 @@ fn malformed_ssh_fields_are_rejected_at_the_structured_peer_boundary() {
 
 #[test]
 fn destructive_options_are_explicit_and_invalid_combinations_fail() {
-    let defaults = SyncOptions::default().validate().expect("defaults are valid");
+    let defaults = SyncOptions::default()
+        .validate()
+        .expect("defaults are valid");
     assert!(!defaults.safe_delete());
     assert!(!defaults.destination_cleanup());
     assert_eq!(defaults.deletion_method(), None);
@@ -601,9 +637,11 @@ fn destructive_options_are_explicit_and_invalid_combinations_fail() {
         });
     let specification = ProcessSpecification::from_profile(&destination_cleanup)
         .expect("destination cleanup must be enabled only by explicit profile configuration");
-    assert!(specification.arguments().contains(&ProcessArgument::Flag(
-        RsyncFlag::DestinationCleanup,
-    )));
+    assert!(
+        specification
+            .arguments()
+            .contains(&ProcessArgument::Flag(RsyncFlag::DestinationCleanup,))
+    );
 
     let safe_delete = profile(PathBuf::from("/source"), PathBuf::from("/destination"))
         .with_options(SyncOptions {
@@ -617,25 +655,35 @@ fn destructive_options_are_explicit_and_invalid_combinations_fail() {
         });
     let specification = ProcessSpecification::from_profile(&safe_delete)
         .expect("Safe Delete must be valid with an explicit recovery method");
-    assert!(!specification.arguments().contains(&ProcessArgument::Flag(
-        RsyncFlag::DestinationCleanup,
-    )));
+    assert!(
+        !specification
+            .arguments()
+            .contains(&ProcessArgument::Flag(RsyncFlag::DestinationCleanup,))
+    );
 }
 
 #[test]
 fn retry_policy_is_bounded_and_uses_increasing_delays() {
     let policy = crate::RetryPolicy::default();
     assert_eq!(policy.max_attempts(), 3);
-    assert_eq!(policy.delay_for_retry(1), std::time::Duration::from_millis(100));
-    assert_eq!(policy.delay_for_retry(2), std::time::Duration::from_millis(200));
-    assert_eq!(policy.delay_for_retry(3), std::time::Duration::from_millis(300));
+    assert_eq!(
+        policy.delay_for_retry(1),
+        std::time::Duration::from_millis(100)
+    );
+    assert_eq!(
+        policy.delay_for_retry(2),
+        std::time::Duration::from_millis(200)
+    );
+    assert_eq!(
+        policy.delay_for_retry(3),
+        std::time::Duration::from_millis(300)
+    );
 
-    let invalid_delay = profile(PathBuf::from("/source"), PathBuf::from("/destination")).with_options(
-        SyncOptions {
+    let invalid_delay = profile(PathBuf::from("/source"), PathBuf::from("/destination"))
+        .with_options(SyncOptions {
             retry_policy: crate::RetryPolicy::new(3, std::time::Duration::from_millis(3_600_001)),
             ..SyncOptions::default()
-        },
-    );
+        });
     assert!(matches!(
         ProcessSpecification::from_profile(&invalid_delay),
         Err(ProcessSpecError::InvalidRetryDelay { .. })
@@ -651,13 +699,16 @@ fn bandwidth_limit_is_validated_and_added_to_every_typed_transfer() {
         },
     );
     let specification = ProcessSpecification::from_profile(&configured).expect("valid bandwidth");
-    assert_eq!(specification.options().bandwidth_limit_kib_per_second(), Some(512));
-    assert!(specification
-        .arguments()
-        .contains(&ProcessArgument::BandwidthLimit(512)));
-    assert!(specification
-        .preview()
-        .contains("--bwlimit=512"));
+    assert_eq!(
+        specification.options().bandwidth_limit_kib_per_second(),
+        Some(512)
+    );
+    assert!(
+        specification
+            .arguments()
+            .contains(&ProcessArgument::BandwidthLimit(512))
+    );
+    assert!(specification.preview().contains("--bwlimit=512"));
 
     let local_item = specification
         .item_invocation(
@@ -665,10 +716,12 @@ fn bandwidth_limit_is_validated_and_added_to_every_typed_transfer() {
             PathBuf::from("/destination/.syncplus-temporary-report.txt").as_path(),
         )
         .expect("local item invocation should use the validated bandwidth limit");
-    assert!(local_item
-        .arguments()
-        .iter()
-        .any(|argument| argument == "--bwlimit=512"));
+    assert!(
+        local_item
+            .arguments()
+            .iter()
+            .any(|argument| argument == "--bwlimit=512")
+    );
 
     let source_inventory = SourceInventory::from_items(
         "Source",
@@ -704,14 +757,19 @@ fn bandwidth_limit_is_validated_and_added_to_every_typed_transfer() {
     .expect("SSH specification should validate");
     let ssh_item = ssh_specification
         .ssh_item_invocation_to(
-            analysis.plan().action_for("report.txt").expect("transfer action"),
+            analysis
+                .plan()
+                .action_for("report.txt")
+                .expect("transfer action"),
             PathBuf::from("/srv/sync/.syncplus-temporary-report.txt").as_path(),
         )
         .expect("SSH item invocation should use the validated bandwidth limit");
-    assert!(ssh_item
-        .arguments()
-        .iter()
-        .any(|argument| argument == "--bwlimit=512"));
+    assert!(
+        ssh_item
+            .arguments()
+            .iter()
+            .any(|argument| argument == "--bwlimit=512")
+    );
 
     let invalid = profile(PathBuf::from("/source"), PathBuf::from("/destination")).with_options(
         SyncOptions {
@@ -760,26 +818,29 @@ fn item_invocation_uses_typed_paths_without_tree_cleanup() {
         .expect("valid item paths should produce a typed invocation");
 
     assert_eq!(invocation.program(), std::ffi::OsStr::new("rsync"));
-    assert!(invocation
-        .arguments()
-        .iter()
-        .any(|argument| argument == "/source/file with spaces"));
-    assert!(invocation
-        .arguments()
-        .iter()
-        .any(|argument| argument == "/destination/.syncplus-temporary"));
-    assert!(!invocation
-        .arguments()
-        .iter()
-        .any(|argument| argument == "--delete"));
+    assert!(
+        invocation
+            .arguments()
+            .iter()
+            .any(|argument| argument == "/source/file with spaces")
+    );
+    assert!(
+        invocation
+            .arguments()
+            .iter()
+            .any(|argument| argument == "/destination/.syncplus-temporary")
+    );
+    assert!(
+        !invocation
+            .arguments()
+            .iter()
+            .any(|argument| argument == "--delete")
+    );
 }
 
 #[test]
 fn transfer_paths_are_bound_to_the_validated_plan_scope() {
-    let root = std::env::temp_dir().join(format!(
-        "syncplus-process-scope-{}",
-        std::process::id()
-    ));
+    let root = std::env::temp_dir().join(format!("syncplus-process-scope-{}", std::process::id()));
     let source = root.join("source");
     let destination = root.join("destination");
     let _ = fs::remove_dir_all(&root);
@@ -888,24 +949,29 @@ fn exclusions_are_typed_arguments_and_never_imply_deletion() {
     )
     .expect("a non-empty exclusion pattern should be valid data");
 
-    assert!(specification
-        .arguments()
-        .contains(&ProcessArgument::ExclusionPattern(
-            "*.tmp $(touch pwned)".to_owned(),
-        )));
-    assert!(specification
-        .invocation()
-        .expect("One-Way invocation")
-        .arguments()
-        .iter()
-        .any(|argument| argument == "--exclude=*.tmp $(touch pwned)"));
-    assert!(!specification.arguments().contains(&ProcessArgument::Flag(
-        RsyncFlag::DestinationCleanup,
-    )));
+    assert!(
+        specification
+            .arguments()
+            .contains(&ProcessArgument::ExclusionPattern(
+                "*.tmp $(touch pwned)".to_owned(),
+            ))
+    );
+    assert!(
+        specification
+            .invocation()
+            .expect("One-Way invocation")
+            .arguments()
+            .iter()
+            .any(|argument| argument == "--exclude=*.tmp $(touch pwned)")
+    );
+    assert!(
+        !specification
+            .arguments()
+            .contains(&ProcessArgument::Flag(RsyncFlag::DestinationCleanup,))
+    );
 
     let invalid = ProcessSpecification::from_profile(
-        &profile(PathBuf::from("/source"), PathBuf::from("/destination"))
-            .with_exclusion(""),
+        &profile(PathBuf::from("/source"), PathBuf::from("/destination")).with_exclusion(""),
     )
     .expect_err("empty exclusion patterns are ambiguous");
     assert!(matches!(

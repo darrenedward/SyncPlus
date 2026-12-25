@@ -10,8 +10,8 @@ use rusqlite::params;
 use crate::{
     ApplicationMode, ApplicationSettings, AuthorizationSnapshot, HostTrustError, Peer,
     RunEvidenceStore, RunId, RunSnapshot, SavedSecretReference, ScheduleDefinition,
-    SshAuthentication, SshHost, SshHostFingerprint, StorageError, SyncMode, SyncProfile,
-    SpecialistMetadataRequirements, ThemePreference,
+    SpecialistMetadataRequirements, SshAuthentication, SshHost, SshHostFingerprint, StorageError,
+    SyncMode, SyncProfile, ThemePreference,
 };
 
 fn profile() -> SyncProfile {
@@ -151,7 +151,10 @@ fn selected_metadata_requirements_round_trip_with_a_profile() {
     let profile_id;
     {
         let mut store = RunEvidenceStore::open(database.path()).expect("open database");
-        profile_id = store.create_profile(&original).expect("create profile").id();
+        profile_id = store
+            .create_profile(&original)
+            .expect("create profile")
+            .id();
     }
 
     let reopened = RunEvidenceStore::open(database.path()).expect("reopen database");

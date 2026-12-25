@@ -1,9 +1,4 @@
-use std::{
-    fmt,
-    path::Path,
-    path::PathBuf,
-    time::Duration,
-};
+use std::{fmt, path::Path, path::PathBuf, time::Duration};
 
 use crate::{ProcessSpecError, ProcessSpecification, ValidatedSyncOptions};
 
@@ -77,10 +72,9 @@ impl SavedSecretReference {
         if id.len() > Self::MAX_LENGTH {
             return Err(SecretReferenceError::TooLong);
         }
-        if !id
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-'))
-        {
+        if !id.chars().all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-')
+        }) {
             return Err(SecretReferenceError::Invalid);
         }
         Ok(Self { id })
@@ -315,7 +309,9 @@ impl std::error::Error for SshPeerError {}
 
 fn is_valid_ssh_server(server: &str) -> bool {
     if server.starts_with('[') || server.ends_with(']') {
-        let Some(address) = server.strip_prefix('[').and_then(|value| value.strip_suffix(']'))
+        let Some(address) = server
+            .strip_prefix('[')
+            .and_then(|value| value.strip_suffix(']'))
         else {
             return false;
         };
@@ -327,15 +323,15 @@ fn is_valid_ssh_server(server: &str) -> bool {
             });
     }
 
-    server.chars().all(|character| {
-        character.is_ascii_alphanumeric() || matches!(character, '.' | '-')
-    })
+    server
+        .chars()
+        .all(|character| character.is_ascii_alphanumeric() || matches!(character, '.' | '-'))
 }
 
 fn is_valid_ssh_username(username: &str) -> bool {
-    username.chars().all(|character| {
-        character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-')
-    })
+    username
+        .chars()
+        .all(|character| character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-'))
 }
 
 #[cfg(unix)]
@@ -445,13 +441,27 @@ pub struct SpecialistMetadataRequirements {
 }
 
 impl SpecialistMetadataRequirements {
-    pub const fn new(ownership: bool, access_control_lists: bool, extended_attributes: bool) -> Self {
-        Self { ownership, access_control_lists, extended_attributes }
+    pub const fn new(
+        ownership: bool,
+        access_control_lists: bool,
+        extended_attributes: bool,
+    ) -> Self {
+        Self {
+            ownership,
+            access_control_lists,
+            extended_attributes,
+        }
     }
 
-    pub const fn ownership(self) -> bool { self.ownership }
-    pub const fn access_control_lists(self) -> bool { self.access_control_lists }
-    pub const fn extended_attributes(self) -> bool { self.extended_attributes }
+    pub const fn ownership(self) -> bool {
+        self.ownership
+    }
+    pub const fn access_control_lists(self) -> bool {
+        self.access_control_lists
+    }
+    pub const fn extended_attributes(self) -> bool {
+        self.extended_attributes
+    }
     pub const fn any(self) -> bool {
         self.ownership || self.access_control_lists || self.extended_attributes
     }
@@ -489,12 +499,17 @@ impl MetadataRequirements {
         self.timestamps
     }
 
-    pub const fn with_specialist_metadata(mut self, specialist: SpecialistMetadataRequirements) -> Self {
+    pub const fn with_specialist_metadata(
+        mut self,
+        specialist: SpecialistMetadataRequirements,
+    ) -> Self {
         self.specialist = specialist;
         self
     }
 
-    pub const fn specialist_metadata(self) -> SpecialistMetadataRequirements { self.specialist }
+    pub const fn specialist_metadata(self) -> SpecialistMetadataRequirements {
+        self.specialist
+    }
 }
 
 impl Default for MetadataRequirements {
@@ -844,9 +859,14 @@ impl fmt::Display for CoreError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidTransition { state, event } => {
-                write!(formatter, "invalid transition from {state:?} using {event:?}")
+                write!(
+                    formatter,
+                    "invalid transition from {state:?} using {event:?}"
+                )
             }
-            Self::SafetyViolation(violation) => write!(formatter, "safety violation: {violation:?}"),
+            Self::SafetyViolation(violation) => {
+                write!(formatter, "safety violation: {violation:?}")
+            }
         }
     }
 }
@@ -928,14 +948,16 @@ fn next_state(state: RunState, event: RunEvent) -> Option<RunState> {
             | RunEvent::RecoveryReview
     ) {
         return match state {
-            RunState::Active(_) | RunState::PendingReview => Some(RunState::Terminal(match event {
-                RunEvent::Blocked => TerminalOutcome::Blocked,
-                RunEvent::Failed => TerminalOutcome::Failed,
-                RunEvent::Cancelled => TerminalOutcome::Cancelled,
-                RunEvent::Interrupted => TerminalOutcome::Interrupted,
-                RunEvent::RecoveryReview => TerminalOutcome::RecoveryReview,
-                _ => unreachable!("the event was checked above"),
-            })),
+            RunState::Active(_) | RunState::PendingReview => {
+                Some(RunState::Terminal(match event {
+                    RunEvent::Blocked => TerminalOutcome::Blocked,
+                    RunEvent::Failed => TerminalOutcome::Failed,
+                    RunEvent::Cancelled => TerminalOutcome::Cancelled,
+                    RunEvent::Interrupted => TerminalOutcome::Interrupted,
+                    RunEvent::RecoveryReview => TerminalOutcome::RecoveryReview,
+                    _ => unreachable!("the event was checked above"),
+                }))
+            }
             RunState::Terminal(_) => None,
         };
     }
@@ -953,10 +975,9 @@ fn next_state(state: RunState, event: RunEvent) -> Option<RunState> {
         (RunState::Active(ActiveRunState::PlanReview), RunEvent::PlanReviewed) => {
             Some(RunState::Active(ActiveRunState::ExecutionConfirmation))
         }
-        (
-            RunState::Active(ActiveRunState::ExecutionConfirmation),
-            RunEvent::ExecutionConfirmed,
-        ) => Some(RunState::Active(ActiveRunState::Executing)),
+        (RunState::Active(ActiveRunState::ExecutionConfirmation), RunEvent::ExecutionConfirmed) => {
+            Some(RunState::Active(ActiveRunState::Executing))
+        }
         (RunState::Active(ActiveRunState::Executing), RunEvent::ExecutionCompleted) => {
             Some(RunState::Active(ActiveRunState::CompletionReconciliation))
         }

@@ -9,9 +9,8 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::{
     DeletionMethod, Peer, PeerScope, PeerScopeLock, PeerScopeLockRegistry, ProcessSpecError,
-    ProcessSpecification, ScopeLockConflict, ScopeLockOwner, SyncMode, SyncProfile,
-    ValidatedSyncOptions, VolumeIdentity,
-    ResolvedSshCredential, SshHost, SshHostTrustPermit, SshPeer,
+    ProcessSpecification, ResolvedSshCredential, ScopeLockConflict, ScopeLockOwner, SshHost,
+    SshHostTrustPermit, SshPeer, SyncMode, SyncProfile, ValidatedSyncOptions, VolumeIdentity,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -22,17 +21,31 @@ pub struct SpecialistMetadataCapabilities {
 }
 
 impl SpecialistMetadataCapabilities {
-    pub const fn new(ownership: bool, access_control_lists: bool, extended_attributes: bool) -> Self {
-        Self { ownership, access_control_lists, extended_attributes }
+    pub const fn new(
+        ownership: bool,
+        access_control_lists: bool,
+        extended_attributes: bool,
+    ) -> Self {
+        Self {
+            ownership,
+            access_control_lists,
+            extended_attributes,
+        }
     }
     pub const fn supports(self, requested: crate::SpecialistMetadataRequirements) -> bool {
         (!requested.ownership() || self.ownership)
             && (!requested.access_control_lists() || self.access_control_lists)
             && (!requested.extended_attributes() || self.extended_attributes)
     }
-    pub const fn ownership(self) -> bool { self.ownership }
-    pub const fn access_control_lists(self) -> bool { self.access_control_lists }
-    pub const fn extended_attributes(self) -> bool { self.extended_attributes }
+    pub const fn ownership(self) -> bool {
+        self.ownership
+    }
+    pub const fn access_control_lists(self) -> bool {
+        self.access_control_lists
+    }
+    pub const fn extended_attributes(self) -> bool {
+        self.extended_attributes
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,7 +85,11 @@ pub struct PrecheckError {
 }
 
 impl PrecheckError {
-    pub fn new(path: impl Into<PathBuf>, operation: impl Into<String>, detail: impl Into<String>) -> Self {
+    pub fn new(
+        path: impl Into<PathBuf>,
+        operation: impl Into<String>,
+        detail: impl Into<String>,
+    ) -> Self {
         Self {
             path: path.into(),
             operation: operation.into(),
@@ -95,7 +112,11 @@ impl PrecheckError {
 
 impl std::fmt::Display for PrecheckError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "{} for {:?}: {}", self.operation, self.path, self.detail)
+        write!(
+            formatter,
+            "{} for {:?}: {}",
+            self.operation, self.path, self.detail
+        )
     }
 }
 
@@ -110,7 +131,11 @@ pub struct RemoteAccessRequirements {
 
 impl RemoteAccessRequirements {
     pub(crate) const fn new(read: bool, write: bool, remove: bool) -> Self {
-        Self { read, write, remove }
+        Self {
+            read,
+            write,
+            remove,
+        }
     }
 
     pub const fn read(self) -> bool {
@@ -134,7 +159,10 @@ pub struct RemotePrecheckRequest {
 
 impl RemotePrecheckRequest {
     pub(crate) const fn new(access: RemoteAccessRequirements, require_recovery: bool) -> Self {
-        Self { access, require_recovery }
+        Self {
+            access,
+            require_recovery,
+        }
     }
 
     pub const fn access(self) -> RemoteAccessRequirements {
@@ -145,7 +173,9 @@ impl RemotePrecheckRequest {
         self.require_recovery
     }
 
-    pub fn from_profile(profile: &SyncProfile) -> Result<(SshPeer, Self), RemotePrecheckProfileError> {
+    pub fn from_profile(
+        profile: &SyncProfile,
+    ) -> Result<(SshPeer, Self), RemotePrecheckProfileError> {
         let specification = ProcessSpecification::from_profile(profile)
             .map_err(RemotePrecheckProfileError::InvalidSpecification)?;
         let options = specification.options();
@@ -165,7 +195,8 @@ impl RemotePrecheckRequest {
         } else {
             RemoteAccessRequirements::new(false, true, options.destination_cleanup())
         };
-        let require_recovery = access.remove() && options.deletion_method() == Some(DeletionMethod::Trash);
+        let require_recovery =
+            access.remove() && options.deletion_method() == Some(DeletionMethod::Trash);
         Ok((remote.clone(), Self::new(access, require_recovery)))
     }
 }
@@ -213,7 +244,9 @@ impl RemoteTrashCapability {
         if location.as_os_str().is_empty() {
             return Err(RemoteTrashCapabilityError::EmptyLocation);
         }
-        Ok(Self { location: Some(location) })
+        Ok(Self {
+            location: Some(location),
+        })
     }
 
     pub const fn unavailable() -> Self {
@@ -259,7 +292,13 @@ impl RemotePrecheckObservation {
         sha256: RemoteSha256Capability,
         trash: RemoteTrashCapability,
     ) -> Self {
-        Self { authenticated, account_access, rsync, sha256, trash }
+        Self {
+            authenticated,
+            account_access,
+            rsync,
+            sha256,
+            trash,
+        }
     }
 
     pub const fn authenticated(&self) -> bool {
@@ -478,7 +517,9 @@ impl RemotePrecheckResult {
                 trash_location: self.trash_location,
             })
         } else {
-            Err(RemotePrecheckBlocked { blockers: self.blockers })
+            Err(RemotePrecheckBlocked {
+                blockers: self.blockers,
+            })
         }
     }
 }
@@ -494,16 +535,16 @@ pub enum RemotePrecheckError {
 impl std::fmt::Display for RemotePrecheckError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let message = match self {
-            Self::HostTrustPermitMismatch => {
-                "SSH host-trust permit does not match the remote peer"
-            }
+            Self::HostTrustPermitMismatch => "SSH host-trust permit does not match the remote peer",
             Self::RequestMismatch => {
                 "the remote precheck permit does not match the requested access or recovery policy"
             }
             Self::CredentialDoesNotMatchPeer => {
                 "the resolved SSH credential does not match the selected peer authentication"
             }
-            Self::Probe(error) => return write!(formatter, "remote precheck probe failed: {error}"),
+            Self::Probe(error) => {
+                return write!(formatter, "remote precheck probe failed: {error}");
+            }
         };
         formatter.write_str(message)
     }
@@ -616,11 +657,17 @@ fn credential_matches_peer(peer: &SshPeer, credential: &ResolvedSshCredential) -
         (crate::SshAuthentication::Agent, ResolvedSshCredential::Agent) => true,
         (
             crate::SshAuthentication::InteractivePassword,
-            ResolvedSshCredential::Password { source: crate::PasswordSource::InteractiveAskpass, .. },
+            ResolvedSshCredential::Password {
+                source: crate::PasswordSource::InteractiveAskpass,
+                ..
+            },
         ) => true,
         (
             crate::SshAuthentication::SavedPassword(_),
-            ResolvedSshCredential::Password { source: crate::PasswordSource::SavedSecret, .. },
+            ResolvedSshCredential::Password {
+                source: crate::PasswordSource::SavedSecret,
+                ..
+            },
         ) => true,
         _ => false,
     }
@@ -1011,8 +1058,7 @@ impl PrecheckResult {
     }
 
     pub fn is_confirmation_sufficient(&self, stronger_confirmation: bool) -> bool {
-        self.can_execute()
-            && (!self.requires_stronger_confirmation() || stronger_confirmation)
+        self.can_execute() && (!self.requires_stronger_confirmation() || stronger_confirmation)
     }
 
     pub fn can_execute(&self) -> bool {
@@ -1202,8 +1248,8 @@ impl RunPrecheck {
         require_recorded_identity: bool,
         allow_replacement: bool,
     ) -> Result<PrecheckResult, PrecheckErrorKind> {
-        let specification =
-            ProcessSpecification::from_profile(profile).map_err(PrecheckErrorKind::InvalidSpecification)?;
+        let specification = ProcessSpecification::from_profile(profile)
+            .map_err(PrecheckErrorKind::InvalidSpecification)?;
         if profile.peer_a().is_ssh() || profile.peer_b().is_ssh() {
             return Err(PrecheckErrorKind::InvalidSpecification(
                 ProcessSpecError::UnsupportedSshFilesystemOperation,
@@ -1472,14 +1518,14 @@ impl RunPrecheck {
             ));
         }
 
-        if source_access.readable()
-            && destination_access.readable()
-            && permission_issues.is_empty()
+        if source_access.readable() && destination_access.readable() && permission_issues.is_empty()
         {
             let naming_conflicts = probe
                 .naming_conflicts(source, destination, profile.exclusions())
                 .map_err(PrecheckErrorKind::Probe)?;
-            result.naming_conflicts.extend(naming_conflicts.iter().cloned());
+            result
+                .naming_conflicts
+                .extend(naming_conflicts.iter().cloned());
             for conflict in naming_conflicts {
                 let related = conflict
                     .related_path()
@@ -1510,7 +1556,9 @@ impl RunPrecheck {
             let naming_conflicts = probe
                 .naming_conflicts(destination, source, profile.exclusions())
                 .map_err(PrecheckErrorKind::Probe)?;
-            result.naming_conflicts.extend(naming_conflicts.iter().cloned());
+            result
+                .naming_conflicts
+                .extend(naming_conflicts.iter().cloned());
             for conflict in naming_conflicts {
                 let related = conflict
                     .related_path()
@@ -1631,12 +1679,7 @@ impl RunPrecheck {
                 allow_replacement,
             )
         } else {
-            Self::check_with_expected_volumes(
-                profile,
-                probe,
-                expected_source,
-                expected_destination,
-            )
+            Self::check_with_expected_volumes(profile, probe, expected_source, expected_destination)
         }
         .map_err(|error| match error {
             PrecheckErrorKind::InvalidSpecification(error) => {
@@ -1655,7 +1698,9 @@ impl RunPrecheck {
             )
             .map_err(|error| match error {
                 crate::ScopeLockError::Conflict(conflict) => PrecheckFailure::ScopeLocked(conflict),
-                crate::ScopeLockError::EmptyScopes => unreachable!("precheck always supplies both scopes"),
+                crate::ScopeLockError::EmptyScopes => {
+                    unreachable!("precheck always supplies both scopes")
+                }
             })?;
         let permit = ExecutionPermit {
             source: result.source.clone(),
@@ -1690,9 +1735,7 @@ fn append_volume_identity_blocker(
     result.blockers.push(PrecheckBlocker::new(
         PrecheckBlockerKind::VolumeIdentityMismatch,
         path,
-        format!(
-            "the {peer_label} must be on {expected}; the current peer reports {observed_text}"
-        ),
+        format!("the {peer_label} must be on {expected}; the current peer reports {observed_text}"),
         "reconnect the recorded volume or explicitly review the replacement before resuming",
     ));
 }
@@ -1805,19 +1848,8 @@ fn selected_peers(profile: &SyncProfile) -> (&Peer, &Peer) {
 fn path_risk_warning(source: &Path) -> Option<PathRiskWarning> {
     let normalized = PeerScope::new(source);
     let sensitive = [
-        "/",
-        "/home",
-        "/root",
-        "/etc",
-        "/usr",
-        "/var",
-        "/boot",
-        "/bin",
-        "/sbin",
-        "/lib",
-        "/dev",
-        "/proc",
-        "/sys",
+        "/", "/home", "/root", "/etc", "/usr", "/var", "/boot", "/bin", "/sbin", "/lib", "/dev",
+        "/proc", "/sys",
     ];
     sensitive
         .iter()
@@ -2056,7 +2088,10 @@ impl DestinationNamingPolicy {
             unicode_normalization: true,
             max_component_bytes: Some(255),
             max_path_bytes: Some(260),
-            reserved_names: windows_reserved_names().into_iter().map(String::from).collect(),
+            reserved_names: windows_reserved_names()
+                .into_iter()
+                .map(String::from)
+                .collect(),
             invalid_characters: ['<', '>', ':', '"', '/', '\\', '|', '?', '*']
                 .into_iter()
                 .collect(),
@@ -2177,7 +2212,9 @@ impl DestinationNamingPolicy {
         let mut policy = self.clone();
         policy.auto_detect = false;
         policy.max_component_bytes.get_or_insert(255);
-        policy.max_path_bytes.get_or_insert(if cfg!(windows) { 260 } else { 4096 });
+        policy
+            .max_path_bytes
+            .get_or_insert(if cfg!(windows) { 260 } else { 4096 });
         policy.unicode_normalization = cfg!(target_os = "macos");
 
         #[cfg(unix)]
@@ -2218,7 +2255,11 @@ impl DestinationNamingPolicy {
                     NamingRule::ComponentTooLong,
                 ));
             }
-            if self.invalid_characters.iter().any(|character| name.contains(*character)) {
+            if self
+                .invalid_characters
+                .iter()
+                .any(|character| name.contains(*character))
+            {
                 return Some(NamingConflict::new(
                     relative,
                     destination,
@@ -2270,7 +2311,11 @@ impl DestinationNamingPolicy {
     }
 
     fn reserved_name_key(&self, value: &str) -> String {
-        let base = value.trim_end_matches(['.', ' ']).split('.').next().unwrap_or_default();
+        let base = value
+            .trim_end_matches(['.', ' '])
+            .split('.')
+            .next()
+            .unwrap_or_default();
         self.key_component(base)
     }
 }
@@ -2302,9 +2347,8 @@ fn path_byte_length(path: &Path) -> usize {
 
 fn windows_reserved_names() -> [&'static str; 22] {
     [
-        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6",
-        "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7",
-        "LPT8", "LPT9",
+        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+        "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
     ]
 }
 
@@ -2325,9 +2369,8 @@ fn collect_entries_recursive(
     } else {
         root.join(relative)
     };
-    let read_dir = fs::read_dir(&directory).map_err(|error| {
-        PrecheckError::new(&directory, "read directory", error.to_string())
-    })?;
+    let read_dir = fs::read_dir(&directory)
+        .map_err(|error| PrecheckError::new(&directory, "read directory", error.to_string()))?;
     for entry in read_dir {
         let entry = entry.map_err(|error| {
             PrecheckError::new(&directory, "read directory entry", error.to_string())
@@ -2337,15 +2380,26 @@ fn collect_entries_recursive(
         } else {
             relative.join(entry.file_name())
         };
-        if is_excluded(&child, entry.file_type().map_err(|error| {
-            PrecheckError::new(&child, "inspect directory entry", error.to_string())
-        })?.is_dir(), exclusions) {
+        if is_excluded(
+            &child,
+            entry
+                .file_type()
+                .map_err(|error| {
+                    PrecheckError::new(&child, "inspect directory entry", error.to_string())
+                })?
+                .is_dir(),
+            exclusions,
+        ) {
             continue;
         }
         entries.push(child.clone());
-        if entry.file_type().map_err(|error| {
-            PrecheckError::new(&child, "inspect directory entry", error.to_string())
-        })?.is_dir() {
+        if entry
+            .file_type()
+            .map_err(|error| {
+                PrecheckError::new(&child, "inspect directory entry", error.to_string())
+            })?
+            .is_dir()
+        {
             collect_entries_recursive(root, &child, exclusions, entries)?;
         }
     }
@@ -2431,15 +2485,16 @@ fn directory_size_recursive(
     for entry in fs::read_dir(path)
         .map_err(|error| PrecheckError::new(path, "read source", error.to_string()))?
     {
-        let entry = entry.map_err(|error| PrecheckError::new(path, "read source", error.to_string()))?;
+        let entry =
+            entry.map_err(|error| PrecheckError::new(path, "read source", error.to_string()))?;
         let child_relative = if relative.as_os_str().is_empty() {
             PathBuf::from(entry.file_name())
         } else {
             relative.join(entry.file_name())
         };
-        let file_type = entry
-            .file_type()
-            .map_err(|error| PrecheckError::new(&child_relative, "inspect source", error.to_string()))?;
+        let file_type = entry.file_type().map_err(|error| {
+            PrecheckError::new(&child_relative, "inspect source", error.to_string())
+        })?;
         if is_excluded(&child_relative, file_type.is_dir(), exclusions) {
             continue;
         }
@@ -2479,7 +2534,10 @@ fn restricted_filesystem(path: &Path) -> bool {
     const NTFS_MAGIC: i64 = 0x5346_544e;
     const MSDOS_MAGIC: i64 = 0x4d44;
 
-    if matches!(filesystem_type(path), Some(EXFAT_MAGIC | NTFS_MAGIC | MSDOS_MAGIC)) {
+    if matches!(
+        filesystem_type(path),
+        Some(EXFAT_MAGIC | NTFS_MAGIC | MSDOS_MAGIC)
+    ) {
         return true;
     }
 
@@ -2497,7 +2555,10 @@ fn restricted_filesystem(path: &Path) -> bool {
         let Some(filesystem) = filesystem_fields.split_whitespace().next() else {
             return false;
         };
-        if !matches!(filesystem, "fuseblk" | "vfat" | "msdos" | "exfat" | "ntfs" | "ntfs3") {
+        if !matches!(
+            filesystem,
+            "fuseblk" | "vfat" | "msdos" | "exfat" | "ntfs" | "ntfs3"
+        ) {
             return false;
         }
         let mount_point = decode_mountinfo_path(mount_point);
@@ -2557,7 +2618,13 @@ fn available_space(path: &Path) -> Result<u64, PrecheckError> {
     {
         use std::{ffi::CString, os::unix::ffi::OsStrExt};
         let bytes = target.as_os_str().as_bytes();
-        let path = CString::new(bytes).map_err(|_| PrecheckError::new(target.clone(), "inspect filesystem space", "path contains NUL"))?;
+        let path = CString::new(bytes).map_err(|_| {
+            PrecheckError::new(
+                target.clone(),
+                "inspect filesystem space",
+                "path contains NUL",
+            )
+        })?;
         let mut statistics = std::mem::MaybeUninit::<libc::statvfs>::uninit();
         // SAFETY: `path` is a valid NUL-terminated path and `statistics` points
         // to writable storage for the operating-system result.
@@ -2576,7 +2643,11 @@ fn available_space(path: &Path) -> Result<u64, PrecheckError> {
     #[cfg(not(unix))]
     {
         let _ = target;
-        Err(PrecheckError::new(".", "inspect filesystem space", "filesystem space probing is unsupported"))
+        Err(PrecheckError::new(
+            ".",
+            "inspect filesystem space",
+            "filesystem space probing is unsupported",
+        ))
     }
 }
 
@@ -2622,9 +2693,16 @@ fn canonical_scope(path: &Path) -> Result<PathBuf, PrecheckError> {
             ));
         };
         unresolved.push(name.to_owned());
-        current = current.parent().ok_or_else(|| {
-            PrecheckError::new(path, "resolve peer scope", "no existing ancestor is available")
-        })?.to_path_buf();
+        current = current
+            .parent()
+            .ok_or_else(|| {
+                PrecheckError::new(
+                    path,
+                    "resolve peer scope",
+                    "no existing ancestor is available",
+                )
+            })?
+            .to_path_buf();
     }
 }
 

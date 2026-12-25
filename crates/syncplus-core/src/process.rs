@@ -67,9 +67,7 @@ impl TryFrom<&str> for RsyncFlag {
     }
 }
 
-fn specialist_rsync_flags(
-    metadata: MetadataRequirements,
-) -> impl Iterator<Item = RsyncFlag> {
+fn specialist_rsync_flags(metadata: MetadataRequirements) -> impl Iterator<Item = RsyncFlag> {
     let specialist = metadata.specialist_metadata();
     [
         (specialist.ownership(), RsyncFlag::Owner),
@@ -214,7 +212,10 @@ impl RemoteHelperInvocation {
         let path = path.into();
         validate_peer_path("remote helper path", &path)?;
         let mut arguments = Vec::new();
-        arguments.extend([OsString::from("-p"), OsString::from(peer.port().to_string())]);
+        arguments.extend([
+            OsString::from("-p"),
+            OsString::from(peer.port().to_string()),
+        ]);
         match peer.authentication() {
             crate::SshAuthentication::Key => {
                 arguments.extend([
@@ -352,7 +353,10 @@ impl fmt::Display for ProcessSpecError {
                 write!(formatter, "unknown rsync argument: {value}")
             }
             Self::ArbitraryArgument { value } => {
-                write!(formatter, "arbitrary rsync argument is not allowed: {value}")
+                write!(
+                    formatter,
+                    "arbitrary rsync argument is not allowed: {value}"
+                )
             }
             Self::InvalidOptionCombination { reason } => {
                 write!(formatter, "invalid sync option combination: {reason}")
@@ -370,7 +374,10 @@ impl fmt::Display for ProcessSpecError {
                 write!(formatter, "SSH-to-SSH synchronization is not supported")
             }
             Self::UnsupportedSshFilesystemOperation => {
-                write!(formatter, "local filesystem operations cannot use an SSH peer yet")
+                write!(
+                    formatter,
+                    "local filesystem operations cannot use an SSH peer yet"
+                )
             }
             Self::MirrorRequiresReviewedPlan => write!(
                 formatter,
@@ -383,10 +390,16 @@ impl fmt::Display for ProcessSpecError {
                 formatter.write_str("plan action belongs to a different source peer")
             }
             Self::InvalidTransferPath { path } => {
-                write!(formatter, "transfer path is not a normalized relative item path: {path:?}")
+                write!(
+                    formatter,
+                    "transfer path is not a normalized relative item path: {path:?}"
+                )
             }
             Self::InvalidRetryPolicy { max_attempts } => {
-                write!(formatter, "retry policy must allow between 1 and 10 attempts, got {max_attempts}")
+                write!(
+                    formatter,
+                    "retry policy must allow between 1 and 10 attempts, got {max_attempts}"
+                )
             }
             Self::InvalidRetryDelay { milliseconds } => write!(
                 formatter,
@@ -442,7 +455,9 @@ impl ValidatedSyncOptions {
         self.metadata
     }
 
-    pub const fn specialist_metadata(self) -> crate::SpecialistMetadataRequirements { self.metadata.specialist_metadata() }
+    pub const fn specialist_metadata(self) -> crate::SpecialistMetadataRequirements {
+        self.metadata.specialist_metadata()
+    }
 
     pub const fn partial_transfer_policy(self) -> PartialTransferPolicy {
         self.partial_transfer_policy
@@ -573,9 +588,7 @@ impl ProcessSpecification {
             arguments.push(ProcessArgument::Flag(RsyncFlag::ProtectArgs));
         }
 
-        arguments.extend(
-            specialist_rsync_flags(options.metadata()).map(ProcessArgument::Flag),
-        );
+        arguments.extend(specialist_rsync_flags(options.metadata()).map(ProcessArgument::Flag));
 
         if options.destination_cleanup() {
             arguments.push(ProcessArgument::Flag(RsyncFlag::DestinationCleanup));
@@ -677,7 +690,11 @@ impl ProcessSpecification {
             return Err(ProcessSpecError::InvalidSecretBinding { value: name });
         }
 
-        if !self.secret_bindings.iter().any(|binding| binding.name == name) {
+        if !self
+            .secret_bindings
+            .iter()
+            .any(|binding| binding.name == name)
+        {
             self.secret_bindings.push(EnvironmentBinding { name });
         }
 
@@ -830,9 +847,10 @@ impl ProcessSpecification {
             PeerSide::PeerB => self.peer_b_ssh.as_ref(),
         };
         match ssh_peer {
-            Some(peer) => Ok(ProcessArgument::RemotePeerPath(
-                SshTarget::from_peer_at(peer, relative_path)?,
-            )),
+            Some(peer) => Ok(ProcessArgument::RemotePeerPath(SshTarget::from_peer_at(
+                peer,
+                relative_path,
+            )?)),
             None => Ok(ProcessArgument::PeerPath(root.join(relative_path))),
         }
     }
@@ -848,9 +866,10 @@ impl ProcessSpecification {
             PeerSide::PeerB => self.peer_b_ssh.as_ref(),
         };
         match ssh_peer {
-            Some(peer) => Ok(ProcessArgument::RemotePeerPath(
-                SshTarget::from_peer_path(peer, path.to_path_buf())?,
-            )),
+            Some(peer) => Ok(ProcessArgument::RemotePeerPath(SshTarget::from_peer_path(
+                peer,
+                path.to_path_buf(),
+            )?)),
             None => Ok(ProcessArgument::PeerPath(path.to_path_buf())),
         }
     }
@@ -872,10 +891,7 @@ impl ProcessSpecification {
         }
         self.ensure_local_filesystem_operations()?;
         validate_relative_transfer_path(action.relative_path())?;
-        Ok((
-            self.source_path(action)?,
-            self.destination_path(action)?,
-        ))
+        Ok((self.source_path(action)?, self.destination_path(action)?))
     }
 
     pub fn source_path(&self, action: &PlanAction) -> Result<PathBuf, ProcessSpecError> {
@@ -891,10 +907,7 @@ impl ProcessSpecification {
         Ok(root.join(action.relative_path()))
     }
 
-    pub fn destination_path(
-        &self,
-        action: &PlanAction,
-    ) -> Result<PathBuf, ProcessSpecError> {
+    pub fn destination_path(&self, action: &PlanAction) -> Result<PathBuf, ProcessSpecError> {
         if self.mode == SyncMode::OneWay && action.source_side() != PeerSide::from(self.source) {
             return Err(ProcessSpecError::ActionSourceMismatch);
         }
@@ -957,9 +970,10 @@ fn peer_argument(peer: &Peer) -> ProcessArgument {
 
 fn peer_argument_at_path(peer: &Peer, path: &Path) -> Result<ProcessArgument, ProcessSpecError> {
     match peer.ssh_peer() {
-        Some(ssh) => Ok(ProcessArgument::RemotePeerPath(
-            SshTarget::from_peer_path(ssh, path.to_path_buf())?,
-        )),
+        Some(ssh) => Ok(ProcessArgument::RemotePeerPath(SshTarget::from_peer_path(
+            ssh,
+            path.to_path_buf(),
+        )?)),
         None => Ok(ProcessArgument::PeerPath(path.to_path_buf())),
     }
 }

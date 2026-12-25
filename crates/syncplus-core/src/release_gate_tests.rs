@@ -6,9 +6,9 @@ use std::{
 
 use crate::{
     ApplicationMode, AuthorizationSnapshot, BackgroundScheduler, CompletionReconciliation,
-    DeletionMethod, DestinationNamingPolicy, FreshAnalysis, LocalPrecheckProbe, OneWaySource,
-    Peer, RecoveryMethod, RunEvidenceStore, RunId, RunReportStatus, RunWorkflow, SchedulerClock,
-    SchedulerError, SourceDrainStatus, SyncOptions, SyncProfile, PrecheckProbe,
+    DeletionMethod, DestinationNamingPolicy, FreshAnalysis, LocalPrecheckProbe, OneWaySource, Peer,
+    PrecheckProbe, RecoveryMethod, RunEvidenceStore, RunId, RunReportStatus, RunWorkflow,
+    SchedulerClock, SchedulerError, SourceDrainStatus, SyncOptions, SyncProfile,
 };
 
 static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(1);
@@ -55,12 +55,12 @@ impl Fixture {
             Peer::new("source", self.source.clone()),
             Peer::new("destination", self.destination.clone()),
         )
-            .with_source(OneWaySource::PeerA)
-            .with_options(SyncOptions {
-                safe_delete: true,
-                deletion_method: Some(DeletionMethod::Trash),
-                ..SyncOptions::default()
-            })
+        .with_source(OneWaySource::PeerA)
+        .with_options(SyncOptions {
+            safe_delete: true,
+            deletion_method: Some(DeletionMethod::Trash),
+            ..SyncOptions::default()
+        })
     }
 }
 
@@ -81,27 +81,50 @@ fn local_safe_delete_runs_through_real_rsync_and_recovery() {
     assert!(crate::PrecheckProbe::peer_available(&probe, &fixture.source, false).unwrap());
     let mut store = RunEvidenceStore::open_in_memory().unwrap();
     let report = RunWorkflow::new(RecoveryMethod::trash(fixture.recovery.clone()))
-        .execute(RunId::new(1), &profile, &probe, |_| true, &mut store, || false)
+        .execute(
+            RunId::new(1),
+            &profile,
+            &probe,
+            |_| true,
+            &mut store,
+            || false,
+        )
         .expect("real local Safe Delete should complete");
-    assert_eq!(report.status(), RunReportStatus::Completed, "report: {report:?}");
+    assert_eq!(
+        report.status(),
+        RunReportStatus::Completed,
+        "report: {report:?}"
+    );
     assert!(!fixture.source.join("report.txt").exists());
-    assert_eq!(fs::read(fixture.destination.join("report.txt")).unwrap(), b"release-gate");
+    assert_eq!(
+        fs::read(fixture.destination.join("report.txt")).unwrap(),
+        b"release-gate"
+    );
     assert!(fixture.recovery.join("report.txt").exists());
 }
 
 #[test]
 fn scheduled_recoverable_safe_delete_requires_authorization_and_persists_recovery() {
     let fixture = Fixture::new();
-    fs::write(fixture.source.join("scheduled-safe-delete.txt"), b"scheduled recovery").unwrap();
+    fs::write(
+        fixture.source.join("scheduled-safe-delete.txt"),
+        b"scheduled recovery",
+    )
+    .unwrap();
     let profile = fixture.profile();
     let mut store = RunEvidenceStore::open_in_memory().unwrap();
     let persisted = store
         .create_profile_with_authorizations(&profile, AuthorizationSnapshot::new(true, false))
         .unwrap();
-    let schedule = crate::ScheduleDefinition::new_with_next_run_at(1, "UTC", true, Some(100))
-        .unwrap();
+    let schedule =
+        crate::ScheduleDefinition::new_with_next_run_at(1, "UTC", true, Some(100)).unwrap();
     store
-        .update_schedule_at(persisted.id(), Some(schedule), ApplicationMode::Advanced, 100)
+        .update_schedule_at(
+            persisted.id(),
+            Some(schedule),
+            ApplicationMode::Advanced,
+            100,
+        )
         .unwrap();
 
     let scheduler = BackgroundScheduler::with_clock(FixedClock(100));
@@ -115,31 +138,43 @@ fn scheduled_recoverable_safe_delete_requires_authorization_and_persists_recover
         )
         .expect("authorized scheduled Safe Delete should complete");
 
-    assert_eq!(report.status(), RunReportStatus::Completed, "report: {report:?}");
+    assert_eq!(
+        report.status(),
+        RunReportStatus::Completed,
+        "report: {report:?}"
+    );
     assert!(!fixture.source.join("scheduled-safe-delete.txt").exists());
     assert_eq!(
         fs::read(fixture.destination.join("scheduled-safe-delete.txt")).unwrap(),
         b"scheduled recovery"
     );
     assert!(fixture.recovery.join("scheduled-safe-delete.txt").exists());
-    assert!(store
-        .load_snapshot(claim.run_id())
-        .unwrap()
-        .authorizations()
-        .allow_unattended_destructive());
-    assert!(store
-        .list_scheduler_events()
-        .unwrap()
-        .iter()
-        .any(|event| event.run_id() == claim.run_id()
-            && event.kind() == crate::SchedulerEventKind::Completed));
+    assert!(
+        store
+            .load_snapshot(claim.run_id())
+            .unwrap()
+            .authorizations()
+            .allow_unattended_destructive()
+    );
+    assert!(
+        store
+            .list_scheduler_events()
+            .unwrap()
+            .iter()
+            .any(|event| event.run_id() == claim.run_id()
+                && event.kind() == crate::SchedulerEventKind::Completed)
+    );
 }
 
 #[test]
 fn scheduled_destination_cleanup_keeps_unverified_orphan_for_review() {
     let fixture = Fixture::new();
     fs::write(fixture.source.join("current.txt"), b"current source").unwrap();
-    fs::write(fixture.destination.join("orphan.txt"), b"destination orphan").unwrap();
+    fs::write(
+        fixture.destination.join("orphan.txt"),
+        b"destination orphan",
+    )
+    .unwrap();
     let profile = fixture.profile().with_options(SyncOptions {
         safe_delete: false,
         destination_cleanup: true,
@@ -150,10 +185,15 @@ fn scheduled_destination_cleanup_keeps_unverified_orphan_for_review() {
     let persisted = store
         .create_profile_with_authorizations(&profile, AuthorizationSnapshot::new(true, false))
         .unwrap();
-    let schedule = crate::ScheduleDefinition::new_with_next_run_at(1, "UTC", true, Some(100))
-        .unwrap();
+    let schedule =
+        crate::ScheduleDefinition::new_with_next_run_at(1, "UTC", true, Some(100)).unwrap();
     store
-        .update_schedule_at(persisted.id(), Some(schedule), ApplicationMode::Advanced, 100)
+        .update_schedule_at(
+            persisted.id(),
+            Some(schedule),
+            ApplicationMode::Advanced,
+            100,
+        )
         .unwrap();
     let scheduler = BackgroundScheduler::with_clock(FixedClock(100));
     let claim = scheduler.poll_due(&mut store).unwrap().pop().unwrap();
@@ -200,10 +240,15 @@ fn scheduled_permanent_removal_requires_separate_authorization() {
     let persisted = store
         .create_profile_with_authorizations(&profile, AuthorizationSnapshot::new(true, false))
         .unwrap();
-    let schedule = crate::ScheduleDefinition::new_with_next_run_at(1, "UTC", true, Some(100))
-        .unwrap();
+    let schedule =
+        crate::ScheduleDefinition::new_with_next_run_at(1, "UTC", true, Some(100)).unwrap();
     store
-        .update_schedule_at(persisted.id(), Some(schedule), ApplicationMode::Advanced, 100)
+        .update_schedule_at(
+            persisted.id(),
+            Some(schedule),
+            ApplicationMode::Advanced,
+            100,
+        )
         .unwrap();
     let scheduler = BackgroundScheduler::with_clock(FixedClock(100));
     let claim = scheduler.poll_due(&mut store).unwrap().pop().unwrap();
@@ -216,9 +261,11 @@ fn scheduled_permanent_removal_requires_separate_authorization() {
             || false,
         )
         .expect_err("Permanent Removal needs its separate unattended authorization");
-    assert!(error
-        .to_string()
-        .contains("scheduled Permanent Removal requires separate explicit authorization"));
+    assert!(
+        error
+            .to_string()
+            .contains("scheduled Permanent Removal requires separate explicit authorization")
+    );
     assert!(fixture.source.join("permanent-removal.txt").exists());
     assert_eq!(
         store.load_report(claim.run_id()).unwrap().status(),
@@ -235,62 +282,82 @@ fn scheduled_offline_peer_is_blocked_without_mutation() {
     let persisted = store
         .create_profile_with_authorizations(&profile, AuthorizationSnapshot::new(true, false))
         .unwrap();
-    let schedule = crate::ScheduleDefinition::new_with_next_run_at(1, "UTC", true, Some(100))
-        .unwrap();
+    let schedule =
+        crate::ScheduleDefinition::new_with_next_run_at(1, "UTC", true, Some(100)).unwrap();
     store
-        .update_schedule_at(persisted.id(), Some(schedule), ApplicationMode::Advanced, 100)
+        .update_schedule_at(
+            persisted.id(),
+            Some(schedule),
+            ApplicationMode::Advanced,
+            100,
+        )
         .unwrap();
     let scheduler = BackgroundScheduler::with_clock(FixedClock(100));
     let claim = scheduler.poll_due(&mut store).unwrap().pop().unwrap();
 
     fs::remove_dir_all(&fixture.source).unwrap();
-    assert!(claim
-        .execute(
-            &RunWorkflow::new(RecoveryMethod::trash(fixture.recovery.clone())),
-            &LocalPrecheckProbe::default(),
-            &mut store,
-            || false,
-        )
-        .is_err());
+    assert!(
+        claim
+            .execute(
+                &RunWorkflow::new(RecoveryMethod::trash(fixture.recovery.clone())),
+                &LocalPrecheckProbe::default(),
+                &mut store,
+                || false,
+            )
+            .is_err()
+    );
     assert_eq!(
         store.load_report(claim.run_id()).unwrap().status(),
         RunReportStatus::Blocked
     );
-    assert!(store
-        .list_scheduler_events()
-        .unwrap()
-        .iter()
-        .any(|event| event.run_id() == claim.run_id()
-            && event.kind() == crate::SchedulerEventKind::Missed));
+    assert!(
+        store
+            .list_scheduler_events()
+            .unwrap()
+            .iter()
+            .any(|event| event.run_id() == claim.run_id()
+                && event.kind() == crate::SchedulerEventKind::Missed)
+    );
     assert!(!fixture.destination.join("offline-peer.txt").exists());
 }
 
 #[test]
 fn scheduled_destination_disconnect_preserves_source() {
     let fixture = Fixture::new();
-    fs::write(fixture.source.join("destination-disconnect.txt"), b"must remain").unwrap();
+    fs::write(
+        fixture.source.join("destination-disconnect.txt"),
+        b"must remain",
+    )
+    .unwrap();
     let profile = fixture.profile();
     let mut store = RunEvidenceStore::open_in_memory().unwrap();
     let persisted = store
         .create_profile_with_authorizations(&profile, AuthorizationSnapshot::new(true, false))
         .unwrap();
-    let schedule = crate::ScheduleDefinition::new_with_next_run_at(1, "UTC", true, Some(100))
-        .unwrap();
+    let schedule =
+        crate::ScheduleDefinition::new_with_next_run_at(1, "UTC", true, Some(100)).unwrap();
     store
-        .update_schedule_at(persisted.id(), Some(schedule), ApplicationMode::Advanced, 100)
+        .update_schedule_at(
+            persisted.id(),
+            Some(schedule),
+            ApplicationMode::Advanced,
+            100,
+        )
         .unwrap();
     let scheduler = BackgroundScheduler::with_clock(FixedClock(100));
     let claim = scheduler.poll_due(&mut store).unwrap().pop().unwrap();
 
     fs::remove_dir_all(&fixture.destination).unwrap();
-    assert!(claim
-        .execute(
-            &RunWorkflow::new(RecoveryMethod::trash(fixture.recovery.clone())),
-            &LocalPrecheckProbe::default(),
-            &mut store,
-            || false,
-        )
-        .is_err());
+    assert!(
+        claim
+            .execute(
+                &RunWorkflow::new(RecoveryMethod::trash(fixture.recovery.clone())),
+                &LocalPrecheckProbe::default(),
+                &mut store,
+                || false,
+            )
+            .is_err()
+    );
     assert!(fixture.source.join("destination-disconnect.txt").exists());
     assert_eq!(
         store.load_report(claim.run_id()).unwrap().status(),
@@ -334,13 +401,20 @@ fn disposable_external_filesystem_detects_collisions_before_mutation() {
     let conflicts = LocalPrecheckProbe::new(DestinationNamingPolicy::windows_compatible())
         .naming_conflicts(&source, &destination, &[])
         .expect("external naming precheck should complete");
-    assert!(conflicts
-        .iter()
-        .any(|conflict| conflict.rule() == crate::NamingRule::CaseInsensitiveCollision));
-    assert!(conflicts
-        .iter()
-        .any(|conflict| conflict.rule() == crate::NamingRule::InvalidCharacter));
-    assert_eq!(fs::read(destination.join("report.txt")).unwrap(), b"existing");
+    assert!(
+        conflicts
+            .iter()
+            .any(|conflict| conflict.rule() == crate::NamingRule::CaseInsensitiveCollision)
+    );
+    assert!(
+        conflicts
+            .iter()
+            .any(|conflict| conflict.rule() == crate::NamingRule::InvalidCharacter)
+    );
+    assert_eq!(
+        fs::read(destination.join("report.txt")).unwrap(),
+        b"existing"
+    );
 }
 
 #[test]
@@ -351,7 +425,17 @@ fn excluded_source_items_keep_source_not_empty_in_real_reconciliation() {
     let analysis = FreshAnalysis::analyze(&profile).unwrap();
     let inventory = crate::SourceInventorySnapshot::from_inventory(analysis.source_inventory());
     let reconciliation = CompletionReconciliation::reconcile(&profile, &inventory, &analysis, &[]);
-    assert_eq!(reconciliation.source_drain_status(), SourceDrainStatus::NotEmpty);
-    let finding = reconciliation.findings().iter().find(|finding| finding.relative_path() == PathBuf::from("keep.tmp")).expect("excluded item should be reported");
-    assert!(matches!(finding.reason(), crate::ReconciliationReason::Excluded));
+    assert_eq!(
+        reconciliation.source_drain_status(),
+        SourceDrainStatus::NotEmpty
+    );
+    let finding = reconciliation
+        .findings()
+        .iter()
+        .find(|finding| finding.relative_path() == PathBuf::from("keep.tmp"))
+        .expect("excluded item should be reported");
+    assert!(matches!(
+        finding.reason(),
+        crate::ReconciliationReason::Excluded
+    ));
 }

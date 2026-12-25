@@ -1,12 +1,10 @@
 use std::{fmt, path::Path};
 
 use crate::{
-    ActionReason, ContentProof, DeletionMethod, FileIdentity, InventoryItem, ItemMetadata, ItemType,
-    MetadataRequirements, Peer,
-    PlanAction, ProcessError,
-    ProcessSpecification, ProcessSupervisor, RemotePrecheckPermit, ResolvedSshCredential,
-    RecoveryEvidence, SourceInventory, SshHostIdentityProbe, SshHostTrustPermit, SshPeer,
-    SshRemotePrecheckProbe,
+    ActionReason, ContentProof, DeletionMethod, FileIdentity, InventoryItem, ItemMetadata,
+    ItemType, MetadataRequirements, Peer, PlanAction, ProcessError, ProcessSpecification,
+    ProcessSupervisor, RecoveryEvidence, RemotePrecheckPermit, ResolvedSshCredential,
+    SourceInventory, SshHostIdentityProbe, SshHostTrustPermit, SshPeer, SshRemotePrecheckProbe,
 };
 
 /// The point reached by a remote transfer when it fails. A failure after the
@@ -156,17 +154,24 @@ impl fmt::Display for SshRunError {
                 "remote recovery is ambiguous at the {boundary:?} boundary and requires review"
             ),
             Self::Disconnected { boundary } => {
-                write!(formatter, "the SSH connection disconnected at the {boundary:?} boundary")
+                write!(
+                    formatter,
+                    "the SSH connection disconnected at the {boundary:?} boundary"
+                )
             }
             Self::Process { boundary, error } => {
-                write!(formatter, "the controlled SSH process failed at the {boundary:?} boundary: {error}")
+                write!(
+                    formatter,
+                    "the controlled SSH process failed at the {boundary:?} boundary: {error}"
+                )
             }
             Self::SourceChanged => formatter.write_str("the SSH source changed during transfer"),
-            Self::MetadataMismatch => {
-                formatter.write_str("the SSH destination metadata did not match the approved source")
-            }
+            Self::MetadataMismatch => formatter
+                .write_str("the SSH destination metadata did not match the approved source"),
             Self::Cancelled => formatter.write_str("the SSH transfer was cancelled"),
-            Self::InvalidOperation => formatter.write_str("the SSH operation is not valid for this run"),
+            Self::InvalidOperation => {
+                formatter.write_str("the SSH operation is not valid for this run")
+            }
         }
     }
 }
@@ -204,7 +209,10 @@ pub struct SshMetadataProof {
 
 impl SshMetadataProof {
     pub fn new(item_type: ItemType, metadata: ItemMetadata) -> Self {
-        Self { item_type, metadata }
+        Self {
+            item_type,
+            metadata,
+        }
     }
 
     pub const fn item_type(&self) -> ItemType {
@@ -221,7 +229,8 @@ impl SshMetadataProof {
         }
         (!requirements.file_type() || self.item_type == item.item_type())
             && (!requirements.executable_permissions()
-                || self.metadata.executable_permissions() == item.metadata().executable_permissions())
+                || self.metadata.executable_permissions()
+                    == item.metadata().executable_permissions())
             && (!requirements.symlink_targets()
                 || self.metadata.symlink_target() == item.metadata().symlink_target())
             && (!requirements.timestamps()
@@ -234,7 +243,8 @@ impl SshMetadataProof {
         }
         (!requirements.file_type() || self.item_type == other.item_type)
             && (!requirements.executable_permissions()
-                || self.metadata.executable_permissions() == other.metadata.executable_permissions())
+                || self.metadata.executable_permissions()
+                    == other.metadata.executable_permissions())
             && (!requirements.symlink_targets()
                 || self.metadata.symlink_target() == other.metadata.symlink_target())
             && (!requirements.timestamps()
@@ -337,7 +347,11 @@ impl SshTransferEvidence {
         self.completed_bytes
     }
 
-    pub fn matches_inventory(&self, item: &InventoryItem, requirements: MetadataRequirements) -> bool {
+    pub fn matches_inventory(
+        &self,
+        item: &InventoryItem,
+        requirements: MetadataRequirements,
+    ) -> bool {
         if !self.metadata_verified || !self.source_stability_verified {
             return false;
         }
@@ -374,15 +388,20 @@ impl SshTransferEvidence {
             && self.destination_path() == Some(request.destination())
     }
 
-    pub(crate) fn recovery_evidence(&self, observed_at_unix_nanos: i64) -> Option<RecoveryEvidence> {
-        let source_size = self
-            .source
-            .map(|content| content.size())
-            .or_else(|| self.source_metadata.as_ref().map(|proof| proof.metadata().size()));
-        let destination_size = self
-            .destination
-            .map(|content| content.size())
-            .or_else(|| self.destination_metadata.as_ref().map(|proof| proof.metadata().size()));
+    pub(crate) fn recovery_evidence(
+        &self,
+        observed_at_unix_nanos: i64,
+    ) -> Option<RecoveryEvidence> {
+        let source_size = self.source.map(|content| content.size()).or_else(|| {
+            self.source_metadata
+                .as_ref()
+                .map(|proof| proof.metadata().size())
+        });
+        let destination_size = self.destination.map(|content| content.size()).or_else(|| {
+            self.destination_metadata
+                .as_ref()
+                .map(|proof| proof.metadata().size())
+        });
         if source_size.is_none() || destination_size.is_none() {
             return None;
         }
@@ -433,9 +452,7 @@ impl<'a> SshTransferRequest<'a> {
         precheck: &'a RemotePrecheckPermit,
         supervisor: &'a ProcessSupervisor,
     ) -> Self {
-        let destination = destination_peer
-            .root()
-            .join(action.relative_path());
+        let destination = destination_peer.root().join(action.relative_path());
         let temporary_destination = temporary_destination(&destination, run_id, action);
         let previous_destination = previous_destination(&destination, run_id, action);
         Self {
@@ -545,11 +562,19 @@ impl<'a> SshTransferRequest<'a> {
     }
 }
 
-fn temporary_destination(destination: &Path, run_id: crate::RunId, action: &PlanAction) -> std::path::PathBuf {
+fn temporary_destination(
+    destination: &Path,
+    run_id: crate::RunId,
+    action: &PlanAction,
+) -> std::path::PathBuf {
     staging_sibling(destination, run_id, action, "temporary")
 }
 
-fn previous_destination(destination: &Path, run_id: crate::RunId, action: &PlanAction) -> std::path::PathBuf {
+fn previous_destination(
+    destination: &Path,
+    run_id: crate::RunId,
+    action: &PlanAction,
+) -> std::path::PathBuf {
     staging_sibling(destination, run_id, action, "previous")
 }
 

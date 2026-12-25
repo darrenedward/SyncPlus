@@ -1,15 +1,14 @@
 use std::{fs, path::PathBuf};
 
 use crate::{
-    AccessSnapshot, DestinationNamingPolicy, DeletionMethod, Peer,
-    PeerScopeLockRegistry, PrecheckBlockerKind, PrecheckFailure, PrecheckProbe, RunId,
-    RemoteAccessRequirements, RemotePrecheckBlockerKind, RemotePrecheckObservation,
-    RemotePrecheckRequest, RemoteRsyncCapability, RemoteSha256Capability,
-    RemoteTrashCapability, ResolvedSshCredential, RunEvidenceStore, RunPrecheck,
-    ScopeLockOwner, SshHostFingerprint, SshHostIdentityError, SshHostIdentityProbe,
-    SshHostTrustController, SshPeer, SshRemotePrecheck, SshRemotePrecheckProbe,
-    SpecialistMetadataCapabilities, SpecialistMetadataRequirements, SyncMode, SyncOptions,
-    SyncProfile,
+    AccessSnapshot, DeletionMethod, DestinationNamingPolicy, Peer, PeerScopeLockRegistry,
+    PrecheckBlockerKind, PrecheckFailure, PrecheckProbe, RemoteAccessRequirements,
+    RemotePrecheckBlockerKind, RemotePrecheckObservation, RemotePrecheckRequest,
+    RemoteRsyncCapability, RemoteSha256Capability, RemoteTrashCapability, ResolvedSshCredential,
+    RunEvidenceStore, RunId, RunPrecheck, ScopeLockOwner, SpecialistMetadataCapabilities,
+    SpecialistMetadataRequirements, SshHostFingerprint, SshHostIdentityError, SshHostIdentityProbe,
+    SshHostTrustController, SshPeer, SshRemotePrecheck, SshRemotePrecheckProbe, SyncMode,
+    SyncOptions, SyncProfile,
 };
 
 #[derive(Clone)]
@@ -53,10 +52,7 @@ impl PrecheckProbe for FakeProbe {
         Ok(self.destination)
     }
 
-    fn available_space(
-        &self,
-        _path: &std::path::Path,
-    ) -> Result<u64, crate::PrecheckError> {
+    fn available_space(&self, _path: &std::path::Path) -> Result<u64, crate::PrecheckError> {
         Ok(self.available_space)
     }
 
@@ -88,7 +84,11 @@ impl PrecheckProbe for FakeProbe {
 }
 
 fn profile(source: PathBuf, destination: PathBuf) -> SyncProfile {
-    SyncProfile::new("precheck profile", Peer::new("source", source), Peer::new("destination", destination))
+    SyncProfile::new(
+        "precheck profile",
+        Peer::new("source", source),
+        Peer::new("destination", destination),
+    )
 }
 
 fn passing_probe() -> FakeProbe {
@@ -105,14 +105,14 @@ fn passing_probe() -> FakeProbe {
 
 #[test]
 fn unsupported_selected_specialist_metadata_blocks_without_claiming_success() {
-    let metadata = crate::MetadataRequirements::default().with_specialist_metadata(
-        SpecialistMetadataRequirements::new(true, true, true),
-    );
-    let profile = profile(PathBuf::from("/source"), PathBuf::from("/destination"))
-        .with_options(SyncOptions {
+    let metadata = crate::MetadataRequirements::default()
+        .with_specialist_metadata(SpecialistMetadataRequirements::new(true, true, true));
+    let profile = profile(PathBuf::from("/source"), PathBuf::from("/destination")).with_options(
+        SyncOptions {
             metadata,
             ..SyncOptions::default()
-        });
+        },
+    );
     let result = RunPrecheck::check(&profile, &passing_probe())
         .expect("unsupported metadata should be represented as a blocker");
 
@@ -123,29 +123,35 @@ fn unsupported_selected_specialist_metadata_blocks_without_claiming_success() {
         .find(|blocker| blocker.kind() == PrecheckBlockerKind::SpecialistMetadataUnsupported)
         .expect("selected unsupported metadata should block the run");
     assert!(blocker.reason().contains("requested ownership=true"));
-    assert!(blocker.remediation().contains("disable the named Advanced metadata options"));
+    assert!(
+        blocker
+            .remediation()
+            .contains("disable the named Advanced metadata options")
+    );
 }
 
 #[test]
 fn supported_selected_specialist_metadata_can_pass_precheck() {
-    let metadata = crate::MetadataRequirements::default().with_specialist_metadata(
-        SpecialistMetadataRequirements::new(true, true, true),
-    );
-    let profile = profile(PathBuf::from("/source"), PathBuf::from("/destination"))
-        .with_options(SyncOptions {
+    let metadata = crate::MetadataRequirements::default()
+        .with_specialist_metadata(SpecialistMetadataRequirements::new(true, true, true));
+    let profile = profile(PathBuf::from("/source"), PathBuf::from("/destination")).with_options(
+        SyncOptions {
             metadata,
             ..SyncOptions::default()
-        });
+        },
+    );
     let mut probe = passing_probe();
     probe.specialist_capabilities = SpecialistMetadataCapabilities::new(true, true, true);
 
     let result = RunPrecheck::check(&profile, &probe).expect("supported metadata should pass");
 
     assert!(result.can_execute());
-    assert!(!result
-        .blockers()
-        .iter()
-        .any(|blocker| blocker.kind() == PrecheckBlockerKind::SpecialistMetadataUnsupported));
+    assert!(
+        !result
+            .blockers()
+            .iter()
+            .any(|blocker| blocker.kind() == PrecheckBlockerKind::SpecialistMetadataUnsupported)
+    );
 }
 
 struct FixedHostProbe(SshHostFingerprint);
@@ -207,10 +213,8 @@ fn approved_host_permit(peer: &SshPeer) -> crate::SshHostTrustPermit {
 fn remote_precheck_requires_trusted_authentication_and_all_requested_capabilities() {
     let peer = remote_peer();
     let host_permit = approved_host_permit(&peer);
-    let request = RemotePrecheckRequest::new(
-        RemoteAccessRequirements::new(false, true, true),
-        true,
-    );
+    let request =
+        RemotePrecheckRequest::new(RemoteAccessRequirements::new(false, true, true), true);
     let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let probe = FixedRemoteProbe {
         observation: RemotePrecheckObservation::new(
@@ -236,12 +240,18 @@ fn remote_precheck_requires_trusted_authentication_and_all_requested_capabilitie
     assert!(result.can_execute());
     assert_eq!(result.account(), "sync-user");
     assert_eq!(result.path(), std::path::Path::new("/srv/sync"));
-    assert_eq!(result.trash_location(), Some(std::path::Path::new("/srv/.syncplus-trash")));
+    assert_eq!(
+        result.trash_location(),
+        Some(std::path::Path::new("/srv/.syncplus-trash"))
+    );
     let permit = result
         .require_passed()
         .expect("all remote capabilities should yield a precheck permit");
     assert_eq!(permit.host(), host_permit.host());
-    assert_eq!(permit.trash_location(), Some(std::path::Path::new("/srv/.syncplus-trash")));
+    assert_eq!(
+        permit.trash_location(),
+        Some(std::path::Path::new("/srv/.syncplus-trash"))
+    );
     assert_eq!(permit.access(), request.access());
     assert!(matches!(
         permit.validate_for(
@@ -259,10 +269,7 @@ fn remote_precheck_requires_trusted_authentication_and_all_requested_capabilitie
 fn remote_precheck_blocks_without_falling_back_when_capabilities_are_missing() {
     let peer = remote_peer();
     let host_permit = approved_host_permit(&peer);
-    let request = RemotePrecheckRequest::new(
-        RemoteAccessRequirements::new(true, true, true),
-        true,
-    );
+    let request = RemotePrecheckRequest::new(RemoteAccessRequirements::new(true, true, true), true);
     let probe = FixedRemoteProbe {
         observation: RemotePrecheckObservation::new(
             false,
@@ -286,18 +293,20 @@ fn remote_precheck_blocks_without_falling_back_when_capabilities_are_missing() {
     assert!(!result.can_execute());
     assert_eq!(result.trash_location(), None);
     let blockers = result.blockers().to_vec();
-    assert!(result
-        .require_passed()
-        .expect_err("blocked remote precheck must not provide a mutation permit")
-        .blockers()
-        .iter()
-        .all(|blocker| {
-            !blocker.account().is_empty()
-                && !blocker.path().as_os_str().is_empty()
-                && !blocker.requirement().is_empty()
-                && !blocker.reason().is_empty()
-                && !blocker.remediation().is_empty()
-        }));
+    assert!(
+        result
+            .require_passed()
+            .expect_err("blocked remote precheck must not provide a mutation permit")
+            .blockers()
+            .iter()
+            .all(|blocker| {
+                !blocker.account().is_empty()
+                    && !blocker.path().as_os_str().is_empty()
+                    && !blocker.requirement().is_empty()
+                    && !blocker.reason().is_empty()
+                    && !blocker.remediation().is_empty()
+            })
+    );
     let kinds: Vec<_> = blockers.iter().map(|blocker| blocker.kind()).collect();
     assert!(kinds.contains(&RemotePrecheckBlockerKind::AuthenticationUnavailable));
     assert!(kinds.contains(&RemotePrecheckBlockerKind::AccountPermission));
@@ -313,7 +322,10 @@ fn remote_precheck_request_derives_directional_access_and_recovery_requirements(
     let push = SyncProfile::new("push", local.clone(), remote.clone());
     let (_, push_request) = RemotePrecheckRequest::from_profile(&push)
         .expect("local-to-SSH profile should derive a request");
-    assert_eq!(push_request.access(), RemoteAccessRequirements::new(false, true, false));
+    assert_eq!(
+        push_request.access(),
+        RemoteAccessRequirements::new(false, true, false)
+    );
     assert!(!push_request.require_recovery());
 
     let pull = SyncProfile::new("pull", local, remote)
@@ -325,7 +337,10 @@ fn remote_precheck_request_derives_directional_access_and_recovery_requirements(
         });
     let (_, pull_request) = RemotePrecheckRequest::from_profile(&pull)
         .expect("SSH-to-local profile should derive a request");
-    assert_eq!(pull_request.access(), RemoteAccessRequirements::new(true, false, true));
+    assert_eq!(
+        pull_request.access(),
+        RemoteAccessRequirements::new(true, false, true)
+    );
     assert!(pull_request.require_recovery());
 }
 
@@ -333,10 +348,8 @@ fn remote_precheck_request_derives_directional_access_and_recovery_requirements(
 fn remote_precheck_rejects_a_mismatched_host_permit_or_credential_before_probing() {
     let peer = remote_peer();
     let host_permit = approved_host_permit(&peer);
-    let request = RemotePrecheckRequest::new(
-        RemoteAccessRequirements::new(false, true, false),
-        false,
-    );
+    let request =
+        RemotePrecheckRequest::new(RemoteAccessRequirements::new(false, true, false), false);
     let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let probe = FixedRemoteProbe {
         observation: RemotePrecheckObservation::new(
@@ -389,8 +402,7 @@ fn mirror_precheck_validates_both_transfer_directions() {
     let probe = passing_probe();
     let calls = probe.probe_calls.clone();
     let result = RunPrecheck::check(
-        &profile(PathBuf::from("/peer-a"), PathBuf::from("/peer-b"))
-            .with_mode(SyncMode::Mirror),
+        &profile(PathBuf::from("/peer-a"), PathBuf::from("/peer-b")).with_mode(SyncMode::Mirror),
         &probe,
     )
     .expect("Mirror profile should produce a precheck result");
@@ -411,23 +423,32 @@ fn blocked_precheck_reports_plain_language_remediation_and_no_execution_permit()
     probe.available_space = 1;
     probe.required_space = 10;
 
-    let result = RunPrecheck::check(&profile(PathBuf::from("/source"), PathBuf::from("/destination")), &probe)
-        .expect("valid profile should produce a precheck result");
+    let result = RunPrecheck::check(
+        &profile(PathBuf::from("/source"), PathBuf::from("/destination")),
+        &probe,
+    )
+    .expect("valid profile should produce a precheck result");
 
     assert!(!result.can_execute());
     assert!(result.require_passed().is_err());
-    assert!(result
-        .blockers()
-        .iter()
-        .any(|blocker| blocker.kind() == PrecheckBlockerKind::SourceUnreadable));
-    assert!(result
-        .blockers()
-        .iter()
-        .any(|blocker| blocker.kind() == PrecheckBlockerKind::DestinationNotWritable));
-    assert!(result
-        .blockers()
-        .iter()
-        .any(|blocker| blocker.kind() == PrecheckBlockerKind::InsufficientSpace));
+    assert!(
+        result
+            .blockers()
+            .iter()
+            .any(|blocker| blocker.kind() == PrecheckBlockerKind::SourceUnreadable)
+    );
+    assert!(
+        result
+            .blockers()
+            .iter()
+            .any(|blocker| blocker.kind() == PrecheckBlockerKind::DestinationNotWritable)
+    );
+    assert!(
+        result
+            .blockers()
+            .iter()
+            .any(|blocker| blocker.kind() == PrecheckBlockerKind::InsufficientSpace)
+    );
     assert!(result.blockers().iter().all(|blocker| {
         !blocker.path().as_os_str().is_empty()
             && !blocker.requirement().is_empty()
@@ -440,15 +461,20 @@ fn overlap_is_hard_blocked_before_probe_or_execution() {
     let probe = passing_probe();
     let calls = probe.probe_calls.clone();
     let result = RunPrecheck::check(
-        &profile(PathBuf::from("/data/source"), PathBuf::from("/data/source/backup")),
+        &profile(
+            PathBuf::from("/data/source"),
+            PathBuf::from("/data/source/backup"),
+        ),
         &probe,
     )
     .expect("valid profile should produce a precheck result");
 
-    assert!(result
-        .blockers()
-        .iter()
-        .any(|blocker| blocker.kind() == PrecheckBlockerKind::PeerScopeOverlap));
+    assert!(
+        result
+            .blockers()
+            .iter()
+            .any(|blocker| blocker.kind() == PrecheckBlockerKind::PeerScopeOverlap)
+    );
     assert_eq!(calls.load(std::sync::atomic::Ordering::Relaxed), 0);
 }
 
@@ -498,15 +524,23 @@ fn naming_conflicts_block_the_affected_action() {
     )
     .expect("valid profile should precheck");
 
-    assert!(result
-        .blockers()
-        .iter()
-        .any(|blocker| blocker.kind() == PrecheckBlockerKind::DestinationNamingConflict));
-    assert!(result.blockers().iter().any(|blocker| blocker
-        .requirement()
-        .contains("destination naming")));
+    assert!(
+        result
+            .blockers()
+            .iter()
+            .any(|blocker| blocker.kind() == PrecheckBlockerKind::DestinationNamingConflict)
+    );
+    assert!(
+        result
+            .blockers()
+            .iter()
+            .any(|blocker| blocker.requirement().contains("destination naming"))
+    );
     assert_eq!(result.naming_conflicts().len(), 1);
-    assert_eq!(result.naming_conflicts()[0].source_path(), PathBuf::from("Report.txt"));
+    assert_eq!(
+        result.naming_conflicts()[0].source_path(),
+        PathBuf::from("Report.txt")
+    );
 }
 
 #[test]
@@ -526,7 +560,10 @@ fn blocked_precheck_does_not_acquire_a_peer_scope_lock() {
 
     let later = registry.acquire(
         ScopeLockOwner::new("later", RunId::new(2)),
-        [crate::PeerScope::new("/source"), crate::PeerScope::new("/destination")],
+        [
+            crate::PeerScope::new("/source"),
+            crate::PeerScope::new("/destination"),
+        ],
     );
     assert!(later.is_ok());
 }
@@ -535,14 +572,18 @@ fn blocked_precheck_does_not_acquire_a_peer_scope_lock() {
 fn local_probe_names_are_checked_without_following_symlinks() {
     let root = TestTree::new();
     fs::write(root.path().join("visible.txt"), b"contents").expect("write fixture");
-    #[cfg(unix)] std::os::unix::fs::symlink(root.path().join("visible.txt"), root.path().join("link"))
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(root.path().join("visible.txt"), root.path().join("link"))
         .expect("create symlink fixture");
 
     let probe = crate::LocalPrecheckProbe::new(DestinationNamingPolicy::case_insensitive());
     let conflicts = probe
         .naming_conflicts(root.path(), &root.path().join("destination"), &[])
         .expect("local naming probe should succeed");
-    assert!(conflicts.is_empty(), "a symlink target is not traversed as a file");
+    assert!(
+        conflicts.is_empty(),
+        "a symlink target is not traversed as a file"
+    );
 }
 
 #[test]
@@ -592,11 +633,9 @@ fn local_availability_check_reports_missing_peers_without_a_full_precheck() {
         PathBuf::from("/path/that/is-not-mounted"),
         destination.path().to_path_buf(),
     );
-    let result = RunPrecheck::check_local_availability(
-        &profile,
-        &crate::LocalPrecheckProbe::default(),
-    )
-    .expect("availability belongs in the result");
+    let result =
+        RunPrecheck::check_local_availability(&profile, &crate::LocalPrecheckProbe::default())
+            .expect("availability belongs in the result");
     assert!(!result.can_execute());
     assert!(
         result
@@ -610,12 +649,13 @@ fn local_availability_check_reports_missing_peers_without_a_full_precheck() {
 fn local_availability_check_accepts_present_directories() {
     let source = TestTree::new();
     let destination = TestTree::new();
-    let profile = profile(source.path().to_path_buf(), destination.path().to_path_buf());
-    let result = RunPrecheck::check_local_availability(
-        &profile,
-        &crate::LocalPrecheckProbe::default(),
-    )
-    .expect("present directories should be available");
+    let profile = profile(
+        source.path().to_path_buf(),
+        destination.path().to_path_buf(),
+    );
+    let result =
+        RunPrecheck::check_local_availability(&profile, &crate::LocalPrecheckProbe::default())
+            .expect("present directories should be available");
     assert!(result.can_execute());
     assert!(result.blockers().is_empty());
 }
@@ -647,7 +687,10 @@ fn destination_symlink_target_does_not_need_to_be_writable() {
     )
     .expect("symlink precheck should complete");
 
-    assert!(result.can_execute(), "a preserved symlink must not inherit target permissions: {result:?}");
+    assert!(
+        result.can_execute(),
+        "a preserved symlink must not inherit target permissions: {result:?}"
+    );
     assert!(result.blockers().is_empty());
 }
 
@@ -669,10 +712,12 @@ fn local_precheck_rejects_real_path_aliases_before_access_or_naming_probes() {
     )
     .expect("real path alias should be represented as a precheck result");
 
-    assert!(result
-        .blockers()
-        .iter()
-        .any(|blocker| blocker.kind() == PrecheckBlockerKind::PeerScopeOverlap));
+    assert!(
+        result
+            .blockers()
+            .iter()
+            .any(|blocker| blocker.kind() == PrecheckBlockerKind::PeerScopeOverlap)
+    );
 }
 
 #[test]
@@ -680,13 +725,15 @@ fn local_naming_precheck_covers_unicode_reserved_invalid_and_total_path_rules() 
     let source = TestTree::new();
     let destination = TestTree::new();
     fs::write(source.path().join("café.txt"), b"composed").expect("write composed name");
-    fs::write(source.path().join("cafe\u{301}.txt"), b"decomposed")
-        .expect("write decomposed name");
+    fs::write(source.path().join("cafe\u{301}.txt"), b"decomposed").expect("write decomposed name");
     fs::write(source.path().join("CON.txt"), b"reserved").expect("write reserved name");
     fs::write(source.path().join("bad:name"), b"invalid").expect("write invalid name");
     fs::write(source.path().join("trailing. "), b"trailing").expect("write trailing name");
-    fs::write(source.path().join("long-name-that-exceeds"), b"too long for configured path")
-        .expect("write long name");
+    fs::write(
+        source.path().join("long-name-that-exceeds"),
+        b"too long for configured path",
+    )
+    .expect("write long name");
 
     let policy = DestinationNamingPolicy::windows_compatible()
         .with_unicode_normalization(true)
@@ -695,22 +742,30 @@ fn local_naming_precheck_covers_unicode_reserved_invalid_and_total_path_rules() 
         .naming_conflicts(source.path(), destination.path(), &[])
         .expect("naming precheck should complete");
 
-    assert!(conflicts
-        .iter()
-        .any(|conflict| conflict.rule() == crate::NamingRule::UnicodeNormalizationCollision));
+    assert!(
+        conflicts
+            .iter()
+            .any(|conflict| conflict.rule() == crate::NamingRule::UnicodeNormalizationCollision)
+    );
     assert!(conflicts.iter().any(|conflict| {
         conflict.rule() == crate::NamingRule::ReservedName
             && conflict.source_path() == PathBuf::from("CON.txt")
     }));
-    assert!(conflicts
-        .iter()
-        .any(|conflict| conflict.rule() == crate::NamingRule::InvalidCharacter));
-    assert!(conflicts
-        .iter()
-        .any(|conflict| conflict.rule() == crate::NamingRule::TrailingDotOrSpace));
-    assert!(conflicts
-        .iter()
-        .any(|conflict| conflict.rule() == crate::NamingRule::PathTooLong));
+    assert!(
+        conflicts
+            .iter()
+            .any(|conflict| conflict.rule() == crate::NamingRule::InvalidCharacter)
+    );
+    assert!(
+        conflicts
+            .iter()
+            .any(|conflict| conflict.rule() == crate::NamingRule::TrailingDotOrSpace)
+    );
+    assert!(
+        conflicts
+            .iter()
+            .any(|conflict| conflict.rule() == crate::NamingRule::PathTooLong)
+    );
 }
 
 #[cfg(unix)]
@@ -751,13 +806,20 @@ fn actual_restricted_filesystem_is_checked_before_mutation_when_available() {
     let conflicts = crate::LocalPrecheckProbe::default()
         .naming_conflicts(source.path(), &destination, &[])
         .expect("restricted destination naming precheck should complete");
-    assert!(conflicts
-        .iter()
-        .any(|conflict| conflict.rule() == crate::NamingRule::CaseInsensitiveCollision));
-    assert!(conflicts
-        .iter()
-        .any(|conflict| conflict.rule() == crate::NamingRule::InvalidCharacter));
-    assert_eq!(fs::read(destination.join("report.txt")).expect("destination remains"), b"existing");
+    assert!(
+        conflicts
+            .iter()
+            .any(|conflict| conflict.rule() == crate::NamingRule::CaseInsensitiveCollision)
+    );
+    assert!(
+        conflicts
+            .iter()
+            .any(|conflict| conflict.rule() == crate::NamingRule::InvalidCharacter)
+    );
+    assert_eq!(
+        fs::read(destination.join("report.txt")).expect("destination remains"),
+        b"existing"
+    );
 }
 
 #[cfg(unix)]
@@ -779,7 +841,10 @@ fn real_permission_precheck_reports_effective_access_without_changing_modes() {
         .expect("make destination read-only");
 
     let result = RunPrecheck::check(
-        &profile(source.path().to_path_buf(), destination.path().to_path_buf()),
+        &profile(
+            source.path().to_path_buf(),
+            destination.path().to_path_buf(),
+        ),
         &crate::LocalPrecheckProbe::default(),
     )
     .expect("permission failure should be a typed precheck blocker");
@@ -800,8 +865,11 @@ fn real_permission_precheck_reports_effective_access_without_changing_modes() {
             & 0o777,
         0o555
     );
-    fs::set_permissions(destination.path(), fs::Permissions::from_mode(original_mode))
-        .expect("restore destination mode");
+    fs::set_permissions(
+        destination.path(),
+        fs::Permissions::from_mode(original_mode),
+    )
+    .expect("restore destination mode");
 }
 
 #[cfg(unix)]
@@ -819,15 +887,20 @@ fn unreadable_local_source_is_reported_without_turning_precheck_into_a_probe_err
         .expect("make source unreadable");
 
     let result = RunPrecheck::check(
-        &profile(source.path().to_path_buf(), destination.path().to_path_buf()),
+        &profile(
+            source.path().to_path_buf(),
+            destination.path().to_path_buf(),
+        ),
         &crate::LocalPrecheckProbe::default(),
     )
     .expect("unreadable source should be represented in the result");
 
-    assert!(result
-        .blockers()
-        .iter()
-        .any(|blocker| blocker.kind() == PrecheckBlockerKind::SourceUnreadable));
+    assert!(
+        result
+            .blockers()
+            .iter()
+            .any(|blocker| blocker.kind() == PrecheckBlockerKind::SourceUnreadable)
+    );
     fs::set_permissions(source.path(), fs::Permissions::from_mode(0o755))
         .expect("restore source mode");
 }
@@ -844,19 +917,23 @@ fn a_passing_precheck_lease_holds_the_lock_for_the_execution_permit() {
     )
     .expect("passing precheck should acquire a lease");
     assert_eq!(lease.permit().source(), std::path::Path::new("/source"));
-    assert!(registry
-        .acquire(
-            ScopeLockOwner::new("later", RunId::new(2)),
-            [crate::PeerScope::new("/source")],
-        )
-        .is_err());
+    assert!(
+        registry
+            .acquire(
+                ScopeLockOwner::new("later", RunId::new(2)),
+                [crate::PeerScope::new("/source")],
+            )
+            .is_err()
+    );
     drop(lease);
-    assert!(registry
-        .acquire(
-            ScopeLockOwner::new("later", RunId::new(2)),
-            [crate::PeerScope::new("/source")],
-        )
-        .is_ok());
+    assert!(
+        registry
+            .acquire(
+                ScopeLockOwner::new("later", RunId::new(2)),
+                [crate::PeerScope::new("/source")],
+            )
+            .is_ok()
+    );
 }
 
 struct TestTree(PathBuf);

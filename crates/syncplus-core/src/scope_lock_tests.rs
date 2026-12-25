@@ -1,4 +1,7 @@
-use crate::{Peer, PeerScope, PeerScopeLockRegistry, RunId, ScopeLockError, ScopeLockOwner, SshAuthentication, SshPeer};
+use crate::{
+    Peer, PeerScope, PeerScopeLockRegistry, RunId, ScopeLockError, ScopeLockOwner,
+    SshAuthentication, SshPeer,
+};
 
 #[test]
 fn normalized_equal_parent_and_child_scopes_are_overlapping() {
@@ -18,7 +21,10 @@ fn later_profile_is_blocked_until_the_first_scope_lock_is_released() {
     let first = registry
         .acquire(
             ScopeLockOwner::new("first", RunId::new(1)),
-            [PeerScope::new("/data/source"), PeerScope::new("/data/destination")],
+            [
+                PeerScope::new("/data/source"),
+                PeerScope::new("/data/destination"),
+            ],
         )
         .expect("first profile should acquire both scopes");
 

@@ -5,9 +5,9 @@ use std::{
 };
 
 use crate::{
-    ActionReason, AnalysisError, ConflictDecision, ConflictResolution, ConflictResolutionError,
-    ConflictResolutionAction, ConflictResolutionPlan, ControlledTransfer, FreshAnalysis,
-    DestinationNamingPolicy, OneWayPlan, PreservedCopyError, PreservedCopyExecutionReport,
+    ActionReason, AnalysisError, ConflictDecision, ConflictResolution, ConflictResolutionAction,
+    ConflictResolutionError, ConflictResolutionPlan, ControlledTransfer, DestinationNamingPolicy,
+    FreshAnalysis, OneWayPlan, PreservedCopyError, PreservedCopyExecutionReport,
     PreservedCopyExecutor, PreservedCopyPlanner, PreservedPathInventory, SourceInventorySnapshot,
     SyncBaseline, SyncBaselineItem, SyncBaselineItemStatus, SyncMode, SyncProfile, TransferError,
 };
@@ -30,19 +30,32 @@ impl fmt::Display for ResolutionRunError {
         match self {
             Self::Analysis(error) => write!(formatter, "Resolution Run analysis failed: {error}"),
             Self::InvalidMode => formatter.write_str("Resolution Runs require Mirror Sync"),
-            Self::InvalidDecision(error) => write!(formatter, "Resolution Run decision is invalid: {error}"),
-            Self::BaselineMismatch => formatter.write_str("Resolution Run baseline does not match the profile"),
+            Self::InvalidDecision(error) => {
+                write!(formatter, "Resolution Run decision is invalid: {error}")
+            }
+            Self::BaselineMismatch => {
+                formatter.write_str("Resolution Run baseline does not match the profile")
+            }
             Self::BaselineChanged { changed_paths } => {
-                write!(formatter, "Resolution Run baseline changed for {changed_paths:?}")
+                write!(
+                    formatter,
+                    "Resolution Run baseline changed for {changed_paths:?}"
+                )
             }
             Self::StaleDecision { changed_paths } => {
-                write!(formatter, "Resolution Run decision is stale for {changed_paths:?}")
+                write!(
+                    formatter,
+                    "Resolution Run decision is stale for {changed_paths:?}"
+                )
             }
-            Self::FinalConfirmationRequired => {
-                formatter.write_str("fresh Execution Confirmation is required before a Resolution Run can change data")
-            }
+            Self::FinalConfirmationRequired => formatter.write_str(
+                "fresh Execution Confirmation is required before a Resolution Run can change data",
+            ),
             Self::UnknownAction { relative_path } => {
-                write!(formatter, "Resolution Run has no action for {relative_path:?}")
+                write!(
+                    formatter,
+                    "Resolution Run has no action for {relative_path:?}"
+                )
             }
             Self::PreservedCopy(error) => {
                 write!(formatter, "preserved-copy planning failed: {error}")
@@ -82,17 +95,10 @@ impl ReviewedBaseline {
             .iter()
             .map(|path| (path.clone(), baseline.item(path).cloned()))
             .collect();
-        Self {
-            items,
-            comparisons,
-        }
+        Self { items, comparisons }
     }
 
-    fn changed_paths(
-        &self,
-        baseline: &SyncBaseline,
-        analysis: &FreshAnalysis,
-    ) -> Vec<PathBuf> {
+    fn changed_paths(&self, baseline: &SyncBaseline, analysis: &FreshAnalysis) -> Vec<PathBuf> {
         let peer_a = SourceInventorySnapshot::from_inventory(analysis.source_inventory());
         let peer_b = SourceInventorySnapshot::from_inventory(analysis.destination_inventory());
         let current_comparisons: BTreeMap<_, _> = baseline
@@ -192,9 +198,10 @@ impl ResolutionRun {
     }
 
     pub fn has_data_changing_actions(&self) -> bool {
-        self.plan.actions().iter().any(|action| {
-            !matches!(action.resolution(), ConflictResolution::Defer)
-        })
+        self.plan
+            .actions()
+            .iter()
+            .any(|action| !matches!(action.resolution(), ConflictResolution::Defer))
     }
 
     pub fn fresh_analysis(
@@ -213,9 +220,11 @@ impl ResolutionRun {
         final_confirmation: bool,
     ) -> Result<ConfirmedResolutionRun, ResolutionRunError> {
         let (fresh_analysis, plan) = self.revalidate(current_profile, current_baseline)?;
-        if plan.actions().iter().any(|action| {
-            !matches!(action.resolution(), ConflictResolution::Defer)
-        }) && !final_confirmation
+        if plan
+            .actions()
+            .iter()
+            .any(|action| !matches!(action.resolution(), ConflictResolution::Defer))
+            && !final_confirmation
         {
             return Err(ResolutionRunError::FinalConfirmationRequired);
         }
@@ -233,8 +242,8 @@ impl ResolutionRun {
         if self.profile != *current_profile {
             return Err(ResolutionRunError::Analysis(AnalysisError::ProfileChanged));
         }
-        let fresh_analysis = FreshAnalysis::analyze(current_profile)
-            .map_err(ResolutionRunError::Analysis)?;
+        let fresh_analysis =
+            FreshAnalysis::analyze(current_profile).map_err(ResolutionRunError::Analysis)?;
         let reviewed_paths: BTreeSet<_> = self
             .plan
             .actions()
@@ -266,7 +275,8 @@ impl ResolutionRun {
                     changed_paths: reviewed_paths.into_iter().collect(),
                 });
             }
-            let baseline_changed = reviewed_baseline.changed_paths(current_baseline, &fresh_analysis);
+            let baseline_changed =
+                reviewed_baseline.changed_paths(current_baseline, &fresh_analysis);
             if !baseline_changed.is_empty() {
                 return Err(ResolutionRunError::BaselineChanged {
                     changed_paths: baseline_changed,
@@ -351,9 +361,7 @@ impl ConfirmedResolutionRun {
                     let outcome = executor
                         .cancel(remaining, &self.fresh_analysis)
                         .map_or_else(ResolutionRunOutcome::Unresolved, |_| {
-                            ResolutionRunOutcome::Unresolved(
-                                ActionReason::CancellationRequested,
-                            )
+                            ResolutionRunOutcome::Unresolved(ActionReason::CancellationRequested)
                         });
                     results.push(ResolutionRunResult {
                         relative_path,
@@ -556,15 +564,13 @@ impl ResolutionExecutionReport {
     }
 
     pub fn requires_review(&self) -> bool {
-        self.results.iter().any(ResolutionRunResult::requires_review)
+        self.results
+            .iter()
+            .any(ResolutionRunResult::requires_review)
     }
 
     pub fn is_complete(&self) -> bool {
-        !self.results.is_empty()
-            && self
-                .results
-                .iter()
-                .all(|result| !result.requires_review())
+        !self.results.is_empty() && self.results.iter().all(|result| !result.requires_review())
     }
 }
 

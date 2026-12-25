@@ -110,17 +110,25 @@ impl fmt::Display for MirrorDeletionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingDecision { relative_path } => {
-                write!(formatter, "Mirror deletion candidate has no decision: {relative_path:?}")
+                write!(
+                    formatter,
+                    "Mirror deletion candidate has no decision: {relative_path:?}"
+                )
             }
             Self::UnknownCandidate { relative_path } => {
-                write!(formatter, "resolution targets an unknown Mirror deletion candidate: {relative_path:?}")
+                write!(
+                    formatter,
+                    "resolution targets an unknown Mirror deletion candidate: {relative_path:?}"
+                )
             }
             Self::DuplicateDecision { relative_path } => {
-                write!(formatter, "Mirror deletion candidate has more than one decision: {relative_path:?}")
+                write!(
+                    formatter,
+                    "Mirror deletion candidate has more than one decision: {relative_path:?}"
+                )
             }
-            Self::FinalConfirmationRequired => {
-                formatter.write_str("final Execution Confirmation is required before Mirror deletion")
-            }
+            Self::FinalConfirmationRequired => formatter
+                .write_str("final Execution Confirmation is required before Mirror deletion"),
         }
     }
 }
@@ -137,16 +145,16 @@ impl MirrorDeletionReview {
         &self.candidates
     }
 
-    pub fn candidate_for(&self, relative_path: impl AsRef<Path>) -> Option<&MirrorDeletionCandidate> {
+    pub fn candidate_for(
+        &self,
+        relative_path: impl AsRef<Path>,
+    ) -> Option<&MirrorDeletionCandidate> {
         self.candidates
             .iter()
             .find(|candidate| candidate.relative_path() == relative_path.as_ref())
     }
 
-    pub fn resolve<I>(
-        &self,
-        decisions: I,
-    ) -> Result<MirrorDeletionPlan, MirrorDeletionError>
+    pub fn resolve<I>(&self, decisions: I) -> Result<MirrorDeletionPlan, MirrorDeletionError>
     where
         I: IntoIterator<Item = MirrorDeletionDecision>,
     {
@@ -250,7 +258,14 @@ impl SyncBaseline {
                 _ => None,
             };
 
-            if let Some((missing_peer, affected_peer, baseline_missing, baseline_remaining, current_remaining)) = candidate {
+            if let Some((
+                missing_peer,
+                affected_peer,
+                baseline_missing,
+                baseline_remaining,
+                current_remaining,
+            )) = candidate
+            {
                 candidates.push(MirrorDeletionCandidate {
                     relative_path: path.to_path_buf(),
                     missing_peer,
@@ -449,8 +464,6 @@ impl ConfirmedMirrorDeletionPlan {
     }
 
     pub fn requires_review(&self) -> bool {
-        self.actions
-            .iter()
-            .any(|action| !action.mutates_files())
+        self.actions.iter().any(|action| !action.mutates_files())
     }
 }

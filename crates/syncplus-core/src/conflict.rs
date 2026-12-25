@@ -120,7 +120,6 @@ impl ConflictEvidence {
     pub const fn classification(&self) -> FileReviewClassification {
         self.classification
     }
-
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -218,12 +217,7 @@ impl ConflictReview {
         peer_b: &SourceInventorySnapshot,
         metadata: MetadataRequirements,
     ) -> Self {
-        Self::from_inventories_with_limit(
-            peer_a,
-            peer_b,
-            metadata,
-            DEFAULT_TEXT_PREVIEW_LIMIT,
-        )
+        Self::from_inventories_with_limit(peer_a, peer_b, metadata, DEFAULT_TEXT_PREVIEW_LIMIT)
     }
 
     pub fn from_inventories_with_compatibility_conflicts(
@@ -262,8 +256,12 @@ impl ConflictReview {
         );
 
         for relative_path in &all_paths {
-            let Some(left) = peer_a.item(relative_path) else { continue };
-            let Some(right) = peer_b.item(relative_path) else { continue };
+            let Some(left) = peer_a.item(relative_path) else {
+                continue;
+            };
+            let Some(right) = peer_b.item(relative_path) else {
+                continue;
+            };
             if equality.equal(left, right) {
                 continue;
             }
@@ -308,9 +306,7 @@ impl ConflictReview {
             for (other_hash, _other_side, other_path, other_evidence) in
                 locations.iter().skip(index + 1)
             {
-                if hash != other_hash
-                    || path == other_path
-                {
+                if hash != other_hash || path == other_path {
                     continue;
                 }
                 entries.push(ConflictEntry {
@@ -328,14 +324,15 @@ impl ConflictReview {
     }
 
     pub fn add_compatibility_conflicts(&mut self, conflicts: &[NamingConflict]) {
-        self.entries.extend(conflicts.iter().map(|conflict| ConflictEntry {
-            kind: ConflictKind::DestinationCompatibility,
-            relative_path: conflict.source_path().to_path_buf(),
-            related_path: conflict.related_path().map(Path::to_path_buf),
-            destination_path: Some(conflict.destination_path().to_path_buf()),
-            compatibility_rule: Some(conflict.rule()),
-            evidence: Vec::new(),
-        }));
+        self.entries
+            .extend(conflicts.iter().map(|conflict| ConflictEntry {
+                kind: ConflictKind::DestinationCompatibility,
+                relative_path: conflict.source_path().to_path_buf(),
+                related_path: conflict.related_path().map(Path::to_path_buf),
+                destination_path: Some(conflict.destination_path().to_path_buf()),
+                compatibility_rule: Some(conflict.rule()),
+                evidence: Vec::new(),
+            }));
         self.entries.sort_by(|left, right| {
             left.relative_path
                 .cmp(&right.relative_path)
@@ -384,10 +381,9 @@ impl MirrorReviewEquality {
         if self.metadata.symlink_targets() && left.symlink_target() != right.symlink_target() {
             return false;
         }
-        self.metadata.timestamps()
-            .then(|| {
-                left.modified_at_unix_nanos() == right.modified_at_unix_nanos()
-            })
+        self.metadata
+            .timestamps()
+            .then(|| left.modified_at_unix_nanos() == right.modified_at_unix_nanos())
             .unwrap_or(true)
     }
 }

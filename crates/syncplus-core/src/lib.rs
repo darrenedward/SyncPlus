@@ -9,77 +9,87 @@
     clippy::type_complexity
 )]
 
-mod model;
-mod process;
 mod analysis;
+mod backup;
+mod baseline;
+mod config_transfer;
 mod conflict;
+mod evidence;
+mod local_mount;
+mod mirror_deletion;
+mod model;
+mod parser;
+mod precheck;
+mod preserved_copy;
+mod process;
+mod reconciliation;
+mod removal;
+mod replacement;
 mod resolution;
 mod resolution_run;
-mod preserved_copy;
-mod baseline;
-mod mirror_deletion;
-mod evidence;
-mod backup;
-mod precheck;
-mod scope_lock;
-mod parser;
-mod runner;
-mod verification;
-mod replacement;
-mod transfer;
-mod removal;
 mod restore;
-mod workflow;
-mod reconciliation;
-mod volume;
-mod local_mount;
-mod ssh_host;
+mod runner;
+mod scheduler;
+mod scope_lock;
 mod ssh;
+mod ssh_host;
 mod ssh_workflow;
 mod storage;
-mod config_transfer;
-mod scheduler;
+mod transfer;
+mod verification;
+mod volume;
+mod workflow;
 
-pub use model::{
-    ActiveRunState, AuthorizationSnapshot, CoreError, DeletionMethod, MetadataRequirements,
-    SpecialistMetadataRequirements,
-    OneWaySource, PartialTransferPolicy, Peer, PeerEndpoint, ProfileSnapshot, ProfileSnapshotId,
-    RetryPolicy, RunEvent, RunId, RunState, SafetyViolation, SshAuthentication, SshPeer,
-    SshPeerError, SyncMode, SyncOptions, SyncProfile, SyncRun, TerminalOutcome,
-    SavedSecretReference, SecretReferenceError,
-};
-pub use ssh::{
-    AskpassError, AskpassProvider, CredentialAvailability, CredentialResolutionError,
-    CredentialResolver, DesktopKeyring, PasswordSource, ResolvedSshCredential, SecretStore,
-    SecretStoreError, SecretValue, SshRunMode, SystemCredentialAvailability, SSH_KEYRING_SERVICE,
-};
-pub use ssh_host::{
-    HostTrustDecision, HostTrustError, HostTrustMode, HostTrustStoreError, SshHost,
-    SshHostFingerprint, SshHostFingerprintError, SshHostIdentityError, SshHostIdentityProbe,
-    SshHostTrustController, SshHostTrustPermit,
-};
-pub use process::{
-    EnvironmentBinding, ProcessArgument, ProcessInvocation, ProcessSpecError,
-    ProcessSpecification, RemoteHelperInvocation, RemoteHelperKind, RsyncFlag, SshTarget,
-    SshTransport, ValidatedSyncOptions,
-};
 pub use analysis::{
     AnalysisError, AnalysisOutcome, AnalysisRevision, ApprovedSyncScope, ConfirmedPlan,
     FreshAnalysis, InventoryItem, ItemMetadata, ItemType, OneWayPlan, PeerInventory, PeerSide,
     PlanAction, PlanActionKind, PlanError, PlanSummary, ScopeDecision, SourceInventory,
 };
+pub use backup::{BackupError, DatabaseBackupManager, ValidatedBackup};
+pub use baseline::{
+    MirrorEquality, SyncBaseline, SyncBaselineComparison, SyncBaselineItem, SyncBaselineItemState,
+    SyncBaselineItemStatus,
+};
+pub use config_transfer::{ConfigurationImportPreview, ConfigurationTransferError};
 pub use conflict::{
     ConflictEntry, ConflictEntryKey, ConflictEvidence, ConflictKind, ConflictReview,
     FileReviewClassification,
 };
-pub use resolution::{
-    ConflictDecision, ConflictResolution, ConflictResolutionAction, ConflictResolutionError,
-    ConflictResolutionPlan, ConfirmedConflictResolutionPlan, ResolutionOperation,
+pub use evidence::{
+    ActionId, ActionJournalEntry, ActionOutcome, ActionReason, ApplicationDatabase, FileIdentity,
+    JournalEvent, MirrorResolutionOutcome, MirrorResolutionReportItem, MirrorResolutionReviewState,
+    MissedScheduleDecision, MissedScheduleNotice, NotificationDeliveryError, PlanRecord,
+    PreActionState, RecoveryEvidence, RecoveryResolution, RemovalResult, RunEvidenceStore,
+    RunExecutionResult, RunLifecycle, RunReport, RunReportItem, RunReportStatus, RunSnapshot,
+    SchedulerEvent, SchedulerEventKind, SchedulerNotification, SchedulerNotificationAction,
+    SchedulerNotificationSink, StorageError,
 };
-pub use resolution_run::{
-    ConfirmedResolutionRun, FilesystemResolutionExecutor, ResolutionActionExecutor,
-    ResolutionExecutionReport, ResolutionRun, ResolutionRunError, ResolutionRunOutcome,
-    ResolutionRunResult,
+pub use mirror_deletion::{
+    ConfirmedMirrorDeletionPlan, MirrorDeletionAction, MirrorDeletionCandidate,
+    MirrorDeletionChoice, MirrorDeletionDecision, MirrorDeletionError, MirrorDeletionEvidence,
+    MirrorDeletionOutcome, MirrorDeletionPlan, MirrorDeletionResult, MirrorDeletionReview,
+};
+pub use model::{
+    ActiveRunState, AuthorizationSnapshot, CoreError, DeletionMethod, MetadataRequirements,
+    OneWaySource, PartialTransferPolicy, Peer, PeerEndpoint, ProfileSnapshot, ProfileSnapshotId,
+    RetryPolicy, RunEvent, RunId, RunState, SafetyViolation, SavedSecretReference,
+    SecretReferenceError, SpecialistMetadataRequirements, SshAuthentication, SshPeer, SshPeerError,
+    SyncMode, SyncOptions, SyncProfile, SyncRun, TerminalOutcome,
+};
+pub use parser::{
+    ItemizedRecord, ParseDiagnostic, ParsedOutput, ParsedTransferOutput, ProgressRecord,
+    TransferOutputParser,
+};
+pub use precheck::{
+    AccessSnapshot, DestinationNamingPolicy, ExecutionPermit, LocalPrecheckProbe, NamingConflict,
+    NamingRule, PathRiskLevel, PathRiskWarning, PermissionIssue, PrecheckBlocked, PrecheckBlocker,
+    PrecheckBlockerKind, PrecheckError, PrecheckErrorKind, PrecheckFailure, PrecheckLease,
+    PrecheckProbe, PrecheckResult, RemoteAccessRequirements, RemotePrecheckBlocked,
+    RemotePrecheckBlocker, RemotePrecheckBlockerKind, RemotePrecheckError,
+    RemotePrecheckObservation, RemotePrecheckPermit, RemotePrecheckProfileError,
+    RemotePrecheckRequest, RemotePrecheckResult, RemoteRsyncCapability, RemoteSha256Capability,
+    RemoteTrashCapability, RemoteTrashCapabilityError, RunPrecheck, SpecialistMetadataCapabilities,
+    SshRemotePrecheck, SshRemotePrecheckProbe,
 };
 pub use preserved_copy::{
     PreservedCopyError, PreservedCopyExecutionError, PreservedCopyExecutionItem,
@@ -87,77 +97,63 @@ pub use preserved_copy::{
     PreservedCopyPlan, PreservedCopyPlanner, PreservedCopyReportItem, PreservedCopyReviewState,
     PreservedPathInventory,
 };
-pub use baseline::{
-    MirrorEquality, SyncBaseline, SyncBaselineComparison, SyncBaselineItem,
-    SyncBaselineItemState, SyncBaselineItemStatus,
-};
-pub use mirror_deletion::{
-    ConfirmedMirrorDeletionPlan, MirrorDeletionAction, MirrorDeletionCandidate,
-    MirrorDeletionChoice, MirrorDeletionDecision, MirrorDeletionError, MirrorDeletionEvidence,
-    MirrorDeletionOutcome, MirrorDeletionPlan, MirrorDeletionReview, MirrorDeletionResult,
-};
-pub use evidence::{
-    ActionId, ActionJournalEntry, ActionOutcome, ActionReason, FileIdentity,
-    JournalEvent, PlanRecord, PreActionState, RecoveryEvidence, RecoveryResolution,
-    ApplicationDatabase, RemovalResult, RunEvidenceStore, RunExecutionResult, RunLifecycle, RunReport, RunReportItem,
-    MirrorResolutionOutcome, MirrorResolutionReportItem, MirrorResolutionReviewState,
-    MissedScheduleDecision, MissedScheduleNotice, NotificationDeliveryError, RunReportStatus,
-    RunSnapshot, SchedulerEvent, SchedulerEventKind, SchedulerNotification,
-    SchedulerNotificationAction, SchedulerNotificationSink, StorageError,
-};
-pub use backup::{BackupError, DatabaseBackupManager, ValidatedBackup};
-pub use storage::{
-    AnalysisConfiguration, ApplicationMode, ApplicationSettings, PersistedSyncProfile,
-    ScheduleDefinition, SyncProfileId, ThemePreference,
-};
-pub use config_transfer::{
-    ConfigurationImportPreview, ConfigurationTransferError,
-};
-pub use parser::{
-    ItemizedRecord, ParseDiagnostic, ParsedOutput, ParsedTransferOutput, ProgressRecord,
-    TransferOutputParser,
-};
-pub use replacement::{ReplacementError, VerifiedReplacement};
-pub use runner::{ProcessError, ProcessOutcome, ProcessSupervisor};
-pub use verification::{
-    verify_content, verify_content_with_cancel, ContentProof, FileMetadataProof,
-    SourceObservation, VerificationError, VerifiedTransferProof,
-};
-pub use transfer::{ControlledTransfer, TransferError};
-pub use removal::{RecoveryMethod, RemovalReceipt, SafeDeleteError, SafeDeleteExecutor};
-pub use restore::{
-    CollisionSafeRestore, RecoveryProvenance, RecoveryVerificationState, RestoreError,
-    RestoreJournalEvent, RestoreOutcome,
-};
-pub use workflow::{RunWorkflow, WorkflowError};
-pub use scheduler::{
-    BackgroundScheduler, ScheduledRun, SchedulerClock, SchedulerError, SystemSchedulerClock,
-};
-pub use ssh_workflow::{
-    SshMetadataProof, SshRecoveryBoundary, SshRunBackend, SshRunError, SshTransferBoundary,
-    SshTransferEvidence, SshTransferRequest,
+pub use process::{
+    EnvironmentBinding, ProcessArgument, ProcessInvocation, ProcessSpecError, ProcessSpecification,
+    RemoteHelperInvocation, RemoteHelperKind, RsyncFlag, SshTarget, SshTransport,
+    ValidatedSyncOptions,
 };
 pub use reconciliation::{
     CompletionReconciliation, InventorySnapshotItem, ReconciliationFinding,
     ReconciliationFindingKind, ReconciliationReason, SourceDrainStatus, SourceInventorySnapshot,
 };
-pub use volume::{VolumeIdentity, VolumeIdentityError};
-pub use precheck::{
-    AccessSnapshot, DestinationNamingPolicy, ExecutionPermit, LocalPrecheckProbe,
-    NamingConflict, NamingRule, PathRiskLevel, PathRiskWarning, PrecheckBlocker,
-    PrecheckBlockerKind, PrecheckBlocked, PrecheckError, PrecheckErrorKind, PrecheckFailure,
-    PrecheckLease, PrecheckProbe, PrecheckResult, PermissionIssue, RunPrecheck,
-    RemoteAccessRequirements, RemotePrecheckBlocker, RemotePrecheckBlockerKind,
-    RemotePrecheckBlocked, RemotePrecheckError, RemotePrecheckObservation,
-    RemotePrecheckPermit, RemotePrecheckProfileError, RemotePrecheckRequest,
-    RemotePrecheckResult, RemoteRsyncCapability, RemoteSha256Capability,
-    RemoteTrashCapability, RemoteTrashCapabilityError, SpecialistMetadataCapabilities,
-    SshRemotePrecheckProbe, SshRemotePrecheck,
+pub use removal::{RecoveryMethod, RemovalReceipt, SafeDeleteError, SafeDeleteExecutor};
+pub use replacement::{ReplacementError, VerifiedReplacement};
+pub use resolution::{
+    ConfirmedConflictResolutionPlan, ConflictDecision, ConflictResolution,
+    ConflictResolutionAction, ConflictResolutionError, ConflictResolutionPlan, ResolutionOperation,
+};
+pub use resolution_run::{
+    ConfirmedResolutionRun, FilesystemResolutionExecutor, ResolutionActionExecutor,
+    ResolutionExecutionReport, ResolutionRun, ResolutionRunError, ResolutionRunOutcome,
+    ResolutionRunResult,
+};
+pub use restore::{
+    CollisionSafeRestore, RecoveryProvenance, RecoveryVerificationState, RestoreError,
+    RestoreJournalEvent, RestoreOutcome,
+};
+pub use runner::{ProcessError, ProcessOutcome, ProcessSupervisor};
+pub use scheduler::{
+    BackgroundScheduler, ScheduledRun, SchedulerClock, SchedulerError, SystemSchedulerClock,
 };
 pub use scope_lock::{
     PeerScope, PeerScopeLock, PeerScopeLockRegistry, ScopeLockConflict, ScopeLockError,
     ScopeLockOwner,
 };
+pub use ssh::{
+    AskpassError, AskpassProvider, CredentialAvailability, CredentialResolutionError,
+    CredentialResolver, DesktopKeyring, PasswordSource, ResolvedSshCredential, SSH_KEYRING_SERVICE,
+    SecretStore, SecretStoreError, SecretValue, SshRunMode, SystemCredentialAvailability,
+};
+pub use ssh_host::{
+    HostTrustDecision, HostTrustError, HostTrustMode, HostTrustStoreError, SshHost,
+    SshHostFingerprint, SshHostFingerprintError, SshHostIdentityError, SshHostIdentityProbe,
+    SshHostTrustController, SshHostTrustPermit,
+};
+pub use ssh_workflow::{
+    SshMetadataProof, SshRecoveryBoundary, SshRunBackend, SshRunError, SshTransferBoundary,
+    SshTransferEvidence, SshTransferRequest,
+};
+pub use storage::{
+    AnalysisConfiguration, ApplicationMode, ApplicationSettings, PersistedSyncProfile,
+    ScheduleDefinition, SyncProfileId, ThemePreference,
+};
+pub use transfer::{ControlledTransfer, TransferError};
+pub use verification::{
+    ContentProof, FileMetadataProof, SourceObservation, VerificationError, VerifiedTransferProof,
+    verify_content, verify_content_with_cancel,
+};
+pub use volume::{VolumeIdentity, VolumeIdentityError};
+pub use workflow::{RunWorkflow, WorkflowError};
 
 #[cfg(test)]
 mod contract_tests;
@@ -181,9 +177,9 @@ mod resolution_run_tests;
 mod preserved_copy_tests;
 
 #[cfg(test)]
-mod storage_tests;
-#[cfg(test)]
 mod config_transfer_tests;
+#[cfg(test)]
+mod storage_tests;
 
 #[cfg(test)]
 mod sqlite_recovery_gate_tests;
@@ -210,7 +206,7 @@ mod removal_tests;
 #[cfg(test)]
 mod restore_tests;
 
-#[cfg(all(test, unix))]
-mod ssh_safety_matrix_tests;
 #[cfg(test)]
 mod release_gate_tests;
+#[cfg(all(test, unix))]
+mod ssh_safety_matrix_tests;

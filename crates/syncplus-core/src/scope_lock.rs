@@ -162,7 +162,10 @@ impl PeerScopeLockRegistry {
             return Err(ScopeLockError::EmptyScopes);
         }
 
-        let mut state = self.state.lock().expect("scope lock registry is not poisoned");
+        let mut state = self
+            .state
+            .lock()
+            .expect("scope lock registry is not poisoned");
         for requested_scope in &requested {
             if let Some(held_scope) = state
                 .held
@@ -179,11 +182,13 @@ impl PeerScopeLockRegistry {
 
         state.next_token = state.next_token.wrapping_add(1).max(1);
         let token = state.next_token;
-        state.held.extend(requested.into_iter().map(|scope| HeldScope {
-            token,
-            scope,
-            owner: owner.clone(),
-        }));
+        state
+            .held
+            .extend(requested.into_iter().map(|scope| HeldScope {
+                token,
+                scope,
+                owner: owner.clone(),
+            }));
 
         Ok(PeerScopeLock {
             registry: self.clone(),
@@ -192,7 +197,10 @@ impl PeerScopeLockRegistry {
     }
 
     fn release(&self, token: u64) {
-        let mut state = self.state.lock().expect("scope lock registry is not poisoned");
+        let mut state = self
+            .state
+            .lock()
+            .expect("scope lock registry is not poisoned");
         state.held.retain(|held_scope| held_scope.token != token);
     }
 }

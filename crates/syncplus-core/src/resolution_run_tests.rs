@@ -5,10 +5,10 @@ use std::{
 };
 
 use crate::{
-    ActionReason, ConflictDecision, ConflictResolution, ControlledTransfer, FreshAnalysis,
-    FilesystemResolutionExecutor, MetadataRequirements, Peer, ResolutionActionExecutor,
-    ResolutionRun, ResolutionRunError, ResolutionRunOutcome, SourceInventorySnapshot, SyncBaseline,
-    SyncMode, SyncProfile,
+    ActionReason, ConflictDecision, ConflictResolution, ControlledTransfer,
+    FilesystemResolutionExecutor, FreshAnalysis, MetadataRequirements, Peer,
+    ResolutionActionExecutor, ResolutionRun, ResolutionRunError, ResolutionRunOutcome,
+    SourceInventorySnapshot, SyncBaseline, SyncMode, SyncProfile,
 };
 
 struct Fixture {
@@ -129,8 +129,8 @@ fn changed_baseline_state_is_refused_even_when_peers_are_unchanged() {
 fn data_changing_resolution_requires_fresh_confirmation() {
     let fixture = Fixture::new();
     let profile = fixture.profile();
-    let run = ResolutionRun::start(&profile, [decision(ConflictResolution::KeepPeerA)], None)
-        .unwrap();
+    let run =
+        ResolutionRun::start(&profile, [decision(ConflictResolution::KeepPeerA)], None).unwrap();
 
     let error = run
         .prepare(&profile, None, false)
@@ -146,8 +146,8 @@ fn data_changing_resolution_requires_fresh_confirmation() {
 fn failed_resolution_preserves_the_item_as_unresolved() {
     let fixture = Fixture::new();
     let profile = fixture.profile();
-    let run = ResolutionRun::start(&profile, [decision(ConflictResolution::KeepPeerA)], None)
-        .unwrap();
+    let run =
+        ResolutionRun::start(&profile, [decision(ConflictResolution::KeepPeerA)], None).unwrap();
     let confirmed = run.prepare(&profile, None, true).unwrap();
 
     struct FailingExecutor;
@@ -223,10 +223,12 @@ fn cancellation_stops_resolution_actions_and_settles_remaining_actions() {
     assert_eq!(executor.executed.len(), 1);
     assert_eq!(executor.cancelled.len(), 1);
     assert_eq!(report.results().len(), 2);
-    assert!(report
-        .results()
-        .iter()
-        .all(|result| result.requires_review()));
+    assert!(
+        report
+            .results()
+            .iter()
+            .all(|result| result.requires_review())
+    );
     assert!(report.results().iter().any(|result| {
         result.outcome() == ResolutionRunOutcome::Unresolved(ActionReason::CancellationRequested)
     }));
@@ -236,15 +238,12 @@ fn cancellation_stops_resolution_actions_and_settles_remaining_actions() {
 fn confirmed_keep_resolution_uses_verified_filesystem_transfer() {
     let fixture = Fixture::new();
     let profile = fixture.profile();
-    let run = ResolutionRun::start(&profile, [decision(ConflictResolution::KeepPeerA)], None)
-        .unwrap();
+    let run =
+        ResolutionRun::start(&profile, [decision(ConflictResolution::KeepPeerA)], None).unwrap();
     let confirmed = run.prepare(&profile, None, true).unwrap();
-    let mut executor = FilesystemResolutionExecutor::new(
-        &confirmed,
-        ControlledTransfer::default(),
-        || false,
-    )
-    .unwrap();
+    let mut executor =
+        FilesystemResolutionExecutor::new(&confirmed, ControlledTransfer::default(), || false)
+            .unwrap();
 
     let report = confirmed.execute(&mut executor);
 

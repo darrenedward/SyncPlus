@@ -89,7 +89,6 @@ impl ParsedTransferOutput {
             ParsedOutput::Diagnostic(diagnostic) => self.diagnostics.push(diagnostic),
         }
     }
-
 }
 
 /// Incrementally parses rsync's line-oriented itemized and progress output.
@@ -253,21 +252,29 @@ fn parse_line(line: &[u8]) -> Vec<ParsedOutput> {
                 Ok(path) if !path.as_os_str().is_empty() => {
                     vec![ParsedOutput::Itemized(ItemizedRecord::new(code, path))]
                 }
-                Ok(_) => vec![ParsedOutput::Diagnostic(ParseDiagnostic::InvalidItemizedRecord)],
+                Ok(_) => vec![ParsedOutput::Diagnostic(
+                    ParseDiagnostic::InvalidItemizedRecord,
+                )],
                 Err(diagnostic) => vec![ParsedOutput::Diagnostic(diagnostic)],
             },
-            None => vec![ParsedOutput::Diagnostic(ParseDiagnostic::InvalidItemizedRecord)],
+            None => vec![ParsedOutput::Diagnostic(
+                ParseDiagnostic::InvalidItemizedRecord,
+            )],
         };
     }
 
     if line.contains(&b'%') {
         return match parse_progress(line) {
             Some(progress) => vec![ParsedOutput::Progress(progress)],
-            None => vec![ParsedOutput::Diagnostic(ParseDiagnostic::InvalidProgressRecord)],
+            None => vec![ParsedOutput::Diagnostic(
+                ParseDiagnostic::InvalidProgressRecord,
+            )],
         };
     }
 
-    vec![ParsedOutput::Diagnostic(ParseDiagnostic::UnrecognizedRecord)]
+    vec![ParsedOutput::Diagnostic(
+        ParseDiagnostic::UnrecognizedRecord,
+    )]
 }
 
 fn looks_like_itemized_record(line: &[u8]) -> bool {
@@ -285,8 +292,18 @@ fn split_itemized_line(line: &[u8]) -> Option<(&str, &[u8])> {
         || !code_bytes[2..].iter().all(|byte| {
             matches!(
                 byte,
-                b'.' | b'+' | b'c' | b's' | b't' | b'p' | b'o' | b'g' | b'u' | b'n' | b'a'
-                    | b'x' | b'?'
+                b'.' | b'+'
+                    | b'c'
+                    | b's'
+                    | b't'
+                    | b'p'
+                    | b'o'
+                    | b'g'
+                    | b'u'
+                    | b'n'
+                    | b'a'
+                    | b'x'
+                    | b'?'
             )
         })
     {
@@ -371,8 +388,12 @@ fn unescape_path(encoded: &[u8]) -> Result<PathBuf, ParseDiagnostic> {
                 index += 1;
             }
             b'x' => {
-                let first = *encoded.get(index + 1).ok_or(ParseDiagnostic::InvalidEscape)?;
-                let second = *encoded.get(index + 2).ok_or(ParseDiagnostic::InvalidEscape)?;
+                let first = *encoded
+                    .get(index + 1)
+                    .ok_or(ParseDiagnostic::InvalidEscape)?;
+                let second = *encoded
+                    .get(index + 2)
+                    .ok_or(ParseDiagnostic::InvalidEscape)?;
                 let high = hex_digit(first).ok_or(ParseDiagnostic::InvalidEscape)?;
                 let low = hex_digit(second).ok_or(ParseDiagnostic::InvalidEscape)?;
                 decoded.push((high << 4) | low);
@@ -410,7 +431,9 @@ fn unescape_path(encoded: &[u8]) -> Result<PathBuf, ParseDiagnostic> {
     if std::str::from_utf8(&decoded).is_err() {
         return Err(ParseDiagnostic::InvalidUtf8);
     }
-    Ok(PathBuf::from(String::from_utf8(decoded).expect("UTF-8 was checked")))
+    Ok(PathBuf::from(
+        String::from_utf8(decoded).expect("UTF-8 was checked"),
+    ))
 }
 
 fn hex_digit(byte: u8) -> Option<u8> {
@@ -446,7 +469,10 @@ mod tests {
             split_output.push(event);
         }
         assert_eq!(whole, split_output);
-        assert_eq!(whole.itemized()[0].path().to_string_lossy(), "folder/file with spaces ☃.txt");
+        assert_eq!(
+            whole.itemized()[0].path().to_string_lossy(),
+            "folder/file with spaces ☃.txt"
+        );
         assert_eq!(whole.progress()[0].completed_bytes(), 1024);
     }
 
@@ -458,7 +484,10 @@ mod tests {
         ]);
         assert_eq!(
             output.diagnostics(),
-            &[ParseDiagnostic::InvalidEscape, ParseDiagnostic::TruncatedRecord]
+            &[
+                ParseDiagnostic::InvalidEscape,
+                ParseDiagnostic::TruncatedRecord
+            ]
         );
         assert!(output.itemized().is_empty());
     }
@@ -471,9 +500,11 @@ mod tests {
             output.push(event);
         }
         assert!(output.progress().is_empty());
-        assert!(output
-            .diagnostics()
-            .contains(&ParseDiagnostic::InvalidProgressRecord));
+        assert!(
+            output
+                .diagnostics()
+                .contains(&ParseDiagnostic::InvalidProgressRecord)
+        );
 
         let mut oversized_parser = TransferOutputParser::with_max_record_bytes(8);
         let mut oversized = super::ParsedTransferOutput::default();
@@ -485,9 +516,11 @@ mod tests {
         }
         assert_eq!(oversized.progress().len(), 1);
         assert_eq!(oversized.progress()[0].completed_bytes(), 123);
-        assert!(oversized
-            .diagnostics()
-            .contains(&ParseDiagnostic::RecordTooLong));
+        assert!(
+            oversized
+                .diagnostics()
+                .contains(&ParseDiagnostic::RecordTooLong)
+        );
     }
 
     #[test]
@@ -521,9 +554,11 @@ mod tests {
             output.push(event);
         }
         assert_eq!(output.progress().len(), 1);
-        assert!(output
-            .diagnostics()
-            .contains(&ParseDiagnostic::OutputTooLarge));
+        assert!(
+            output
+                .diagnostics()
+                .contains(&ParseDiagnostic::OutputTooLarge)
+        );
     }
 
     #[test]
@@ -534,10 +569,7 @@ mod tests {
             output.push(event);
         }
         assert!(output.progress().is_empty());
-        assert_eq!(
-            output.diagnostics(),
-            &[ParseDiagnostic::OutputTooLarge]
-        );
+        assert_eq!(output.diagnostics(), &[ParseDiagnostic::OutputTooLarge]);
     }
 
     #[test]

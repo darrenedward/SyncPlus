@@ -7,9 +7,9 @@ use std::{
 };
 
 use crate::{
-    verify_content, verify_content_with_cancel, FileMetadataProof, MetadataRequirements,
-    PartialTransferPolicy, ProcessError, SourceObservation, VerificationError,
-    VerifiedTransferProof,
+    FileMetadataProof, MetadataRequirements, PartialTransferPolicy, ProcessError,
+    SourceObservation, VerificationError, VerifiedTransferProof, verify_content,
+    verify_content_with_cancel,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,7 +51,10 @@ pub enum ReplacementError {
     Io(String),
     Transfer(String),
     Process(ProcessError),
-    ProcessExit { exit_code: Option<i32>, signal: Option<i32> },
+    ProcessExit {
+        exit_code: Option<i32>,
+        signal: Option<i32>,
+    },
     Verification(VerificationError),
     MetadataMismatch,
     Cancelled,
@@ -65,13 +68,14 @@ impl std::fmt::Display for ReplacementError {
             Self::Transfer(reason) => write!(formatter, "transfer failed: {reason}"),
             Self::Process(error) => error.fmt(formatter),
             Self::ProcessExit { exit_code, signal } => {
-                write!(formatter, "controlled transfer exited with code {exit_code:?} and signal {signal:?}")
+                write!(
+                    formatter,
+                    "controlled transfer exited with code {exit_code:?} and signal {signal:?}"
+                )
             }
             Self::Verification(error) => error.fmt(formatter),
             Self::MetadataMismatch => {
-                formatter.write_str(
-                    "transferred file type or selected metadata did not match",
-                )
+                formatter.write_str("transferred file type or selected metadata did not match")
             }
             Self::Cancelled => formatter.write_str("replacement was cancelled"),
             Self::RecoveryUncertain(reason) => {
@@ -264,8 +268,7 @@ where
                     destination,
                     Some(&previous),
                     ReplacementError::RecoveryUncertain(
-                        "the previous destination changed while it was being preserved"
-                            .to_owned(),
+                        "the previous destination changed while it was being preserved".to_owned(),
                     ),
                 ));
             }
@@ -490,9 +493,7 @@ fn apply_metadata_requirements(
         } else {
             return Err(ReplacementError::MetadataMismatch);
         };
-        file
-            .set_modified(modified_at)
-            .map_err(io_error)?;
+        file.set_modified(modified_at).map_err(io_error)?;
     }
     Ok(())
 }
@@ -734,9 +735,9 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
 
     use super::{
-        cleanup_partial_transfer_artifacts, perform_verified_replacement,
+        ReplacementError, cleanup_partial_transfer_artifacts, perform_verified_replacement,
         perform_verified_replacement_with_cancel,
-        perform_verified_replacement_with_cancel_and_metadata_and_partial, ReplacementError,
+        perform_verified_replacement_with_cancel_and_metadata_and_partial,
     };
     use crate::{MetadataRequirements, PartialTransferPolicy};
 
@@ -749,9 +750,9 @@ mod tests {
         fs::write(&destination, b"old destination").unwrap();
 
         let replacement = perform_verified_replacement(&source, &destination, |temporary| {
-            fs::copy(&source, temporary).map(|_| ()).map_err(|error| {
-                ReplacementError::Transfer(error.to_string())
-            })
+            fs::copy(&source, temporary)
+                .map(|_| ())
+                .map_err(|error| ReplacementError::Transfer(error.to_string()))
         })
         .unwrap();
 
@@ -776,9 +777,8 @@ mod tests {
         fs::write(&destination, b"old bytes").unwrap();
 
         let error = perform_verified_replacement(&source, &destination, |temporary| {
-            fs::write(temporary, b"wrong bytes").map_err(|error| {
-                ReplacementError::Transfer(error.to_string())
-            })
+            fs::write(temporary, b"wrong bytes")
+                .map_err(|error| ReplacementError::Transfer(error.to_string()))
         })
         .expect_err("mismatched temporary data must fail closed");
         assert!(matches!(error, ReplacementError::Verification(_)));
@@ -801,9 +801,8 @@ mod tests {
         let destination = fixture.path.join("destination.txt");
         fs::write(&source, b"source bytes").unwrap();
         fs::write(&destination, b"old bytes").unwrap();
-        let metadata = MetadataRequirements::default().with_specialist_metadata(
-            crate::SpecialistMetadataRequirements::new(true, true, true),
-        );
+        let metadata = MetadataRequirements::default()
+            .with_specialist_metadata(crate::SpecialistMetadataRequirements::new(true, true, true));
 
         let error = perform_verified_replacement_with_cancel_and_metadata_and_partial(
             &source,
@@ -812,9 +811,9 @@ mod tests {
             PartialTransferPolicy::Cleanup,
             || false,
             |temporary| {
-                fs::copy(&source, temporary).map(|_| ()).map_err(|error| {
-                    ReplacementError::Transfer(error.to_string())
-                })
+                fs::copy(&source, temporary)
+                    .map(|_| ())
+                    .map_err(|error| ReplacementError::Transfer(error.to_string()))
             },
         )
         .expect_err("specialist metadata without proof must fail closed");
@@ -839,10 +838,11 @@ mod tests {
             PartialTransferPolicy::KeepPartialForResume,
             || false,
             |temporary| {
-                fs::write(temporary, b"incomplete bytes").map_err(|error| {
-                    ReplacementError::Transfer(error.to_string())
-                })?;
-                Err(ReplacementError::Transfer("transient transfer failure".to_owned()))
+                fs::write(temporary, b"incomplete bytes")
+                    .map_err(|error| ReplacementError::Transfer(error.to_string()))?;
+                Err(ReplacementError::Transfer(
+                    "transient transfer failure".to_owned(),
+                ))
             },
         )
         .expect_err("failed transfer should not install partial content");
@@ -876,9 +876,8 @@ mod tests {
         fs::write(&destination, b"old script").unwrap();
 
         let error = perform_verified_replacement(&source, &destination, |temporary| {
-            fs::copy(&source, temporary).map_err(|error| {
-                ReplacementError::Transfer(error.to_string())
-            })?;
+            fs::copy(&source, temporary)
+                .map_err(|error| ReplacementError::Transfer(error.to_string()))?;
             fs::set_permissions(temporary, fs::Permissions::from_mode(0o644))
                 .map_err(|error| ReplacementError::Transfer(error.to_string()))
         })
@@ -903,9 +902,8 @@ mod tests {
             &destination,
             || cancelled.load(Ordering::Relaxed),
             |temporary| {
-                fs::copy(&source, temporary).map_err(|error| {
-                    ReplacementError::Transfer(error.to_string())
-                })?;
+                fs::copy(&source, temporary)
+                    .map_err(|error| ReplacementError::Transfer(error.to_string()))?;
                 cancelled.store(true, Ordering::Relaxed);
                 Ok(())
             },
@@ -926,12 +924,10 @@ mod tests {
         fs::write(&destination, b"old").unwrap();
 
         let error = perform_verified_replacement(&source, &destination, |temporary| {
-            fs::copy(&source, temporary).map_err(|error| {
-                ReplacementError::Transfer(error.to_string())
-            })?;
-            fs::write(&source, b"mutated").map_err(|error| {
-                ReplacementError::Transfer(error.to_string())
-            })
+            fs::copy(&source, temporary)
+                .map_err(|error| ReplacementError::Transfer(error.to_string()))?;
+            fs::write(&source, b"mutated")
+                .map_err(|error| ReplacementError::Transfer(error.to_string()))
         })
         .expect_err("source mutation must block replacement");
         assert!(matches!(error, ReplacementError::Verification(_)));

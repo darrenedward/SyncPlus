@@ -6,9 +6,8 @@ use std::{
 };
 
 use crate::{
-    LocalPrecheckProbe, Peer, PrecheckBlockerKind, PrecheckProbe, RecoveryMethod,
-    RunEvidenceStore, RunId, RunPrecheck, RunReportStatus, RunSnapshot, RunWorkflow, SyncProfile,
-    VolumeIdentity,
+    LocalPrecheckProbe, Peer, PrecheckBlockerKind, PrecheckProbe, RecoveryMethod, RunEvidenceStore,
+    RunId, RunPrecheck, RunReportStatus, RunSnapshot, RunWorkflow, SyncProfile, VolumeIdentity,
 };
 
 fn test_root(label: &str) -> std::path::PathBuf {
@@ -77,15 +76,19 @@ fn precheck_blocks_when_a_resumed_peer_has_a_different_volume_identity() {
     )
     .expect("precheck should return a blocked result");
 
-    assert!(result
-        .blockers()
-        .iter()
-        .any(|blocker| blocker.kind() == PrecheckBlockerKind::VolumeIdentityMismatch));
-    assert!(result
-        .blockers()
-        .iter()
-        .any(|blocker| blocker.requirement().contains("expected")
-            || blocker.requirement().contains("filesystem device")));
+    assert!(
+        result
+            .blockers()
+            .iter()
+            .any(|blocker| blocker.kind() == PrecheckBlockerKind::VolumeIdentityMismatch)
+    );
+    assert!(
+        result
+            .blockers()
+            .iter()
+            .any(|blocker| blocker.requirement().contains("expected")
+                || blocker.requirement().contains("filesystem device"))
+    );
     assert!(source.exists());
     assert!(destination.exists());
 
@@ -136,10 +139,12 @@ fn precheck_detects_an_actual_different_filesystem_when_available() {
     );
     let result = RunPrecheck::check_with_expected_volumes(&profile, &probe, Some(expected), None)
         .expect("precheck should return a blocked result");
-    assert!(result
-        .blockers()
-        .iter()
-        .any(|blocker| blocker.kind() == PrecheckBlockerKind::VolumeIdentityMismatch));
+    assert!(
+        result
+            .blockers()
+            .iter()
+            .any(|blocker| blocker.kind() == PrecheckBlockerKind::VolumeIdentityMismatch)
+    );
 
     fs::remove_dir_all(&alternate_root).expect("alternate fixture should be removable");
     fs::remove_dir_all(&root).expect("volume fixture should be removable");
@@ -168,9 +173,17 @@ fn volume_identities_are_persisted_with_the_run_snapshot() {
     let mut store = RunEvidenceStore::open_in_memory().expect("evidence store should open");
     store.begin_run(&original).expect("snapshot should persist");
 
-    let restored = store.load_snapshot(RunId::new(1)).expect("snapshot should reload");
-    assert_eq!(restored.peer_a_volume_identity(), Some(VolumeIdentity::new(11)));
-    assert_eq!(restored.peer_b_volume_identity(), Some(VolumeIdentity::new(22)));
+    let restored = store
+        .load_snapshot(RunId::new(1))
+        .expect("snapshot should reload");
+    assert_eq!(
+        restored.peer_a_volume_identity(),
+        Some(VolumeIdentity::new(11))
+    );
+    assert_eq!(
+        restored.peer_b_volume_identity(),
+        Some(VolumeIdentity::new(22))
+    );
 
     fs::remove_dir_all(&root).expect("volume snapshot fixture should be removable");
 }
@@ -200,12 +213,25 @@ fn workflow_captures_local_volume_identities_in_its_run_snapshot() {
     let mut store = RunEvidenceStore::open(&database).expect("evidence store should open");
 
     let report = RunWorkflow::new(RecoveryMethod::trash(root.join("trash")))
-        .execute(RunId::new(1), &profile, &probe, |_| true, &mut store, || false)
+        .execute(
+            RunId::new(1),
+            &profile,
+            &probe,
+            |_| true,
+            &mut store,
+            || false,
+        )
         .expect("an empty local workflow should complete");
 
     assert_eq!(report.status(), RunReportStatus::Completed);
-    assert_eq!(report.snapshot().peer_a_volume_identity(), Some(source_identity));
-    assert_eq!(report.snapshot().peer_b_volume_identity(), Some(destination_identity));
+    assert_eq!(
+        report.snapshot().peer_a_volume_identity(),
+        Some(source_identity)
+    );
+    assert_eq!(
+        report.snapshot().peer_b_volume_identity(),
+        Some(destination_identity)
+    );
 
     fs::remove_dir_all(&root).expect("workflow fixture should be removable");
 }
@@ -227,13 +253,15 @@ fn resume_blocks_before_mutation_when_the_recorded_volume_is_replaced() {
         .volume_identity(&source)
         .expect("volume identity probe should succeed")
         .expect("source should have a volume identity");
-    let mut store = RunEvidenceStore::open(&root.join("evidence.db"))
-        .expect("evidence store should open");
+    let mut store =
+        RunEvidenceStore::open(&root.join("evidence.db")).expect("evidence store should open");
     let snapshot = RunSnapshot::from_profile_with_volume_identities(
         RunId::new(1),
         &profile,
         Default::default(),
-        Some(VolumeIdentity::new(current_source_identity.device().saturating_add(1))),
+        Some(VolumeIdentity::new(
+            current_source_identity.device().saturating_add(1),
+        )),
         Some(current_source_identity),
     )
     .expect("snapshot should be valid");
@@ -293,13 +321,15 @@ fn replacement_resume_requires_and_honors_explicit_authorization() {
         .volume_identity(&destination)
         .expect("volume identity probe should succeed")
         .expect("destination should have a volume identity");
-    let mut store = RunEvidenceStore::open(&root.join("evidence.db"))
-        .expect("evidence store should open");
+    let mut store =
+        RunEvidenceStore::open(&root.join("evidence.db")).expect("evidence store should open");
     let snapshot = RunSnapshot::from_profile_with_volume_identities(
         RunId::new(1),
         &profile,
         Default::default(),
-        Some(VolumeIdentity::new(current_source_identity.device().saturating_add(1))),
+        Some(VolumeIdentity::new(
+            current_source_identity.device().saturating_add(1),
+        )),
         Some(current_destination_identity),
     )
     .expect("snapshot should be valid");
@@ -320,7 +350,10 @@ fn replacement_resume_requires_and_honors_explicit_authorization() {
         .expect("an explicitly authorized replacement should resume");
 
     assert_eq!(report.status(), RunReportStatus::Completed);
-    assert_eq!(report.snapshot().peer_a_volume_identity(), Some(current_source_identity));
+    assert_eq!(
+        report.snapshot().peer_a_volume_identity(),
+        Some(current_source_identity)
+    );
     assert_eq!(
         report.snapshot().peer_b_volume_identity(),
         Some(current_destination_identity)
@@ -348,8 +381,8 @@ fn resume_reports_a_missing_recorded_volume_before_running_other_probes() {
         .volume_identity(&source)
         .expect("volume identity probe should succeed")
         .expect("source should have a volume identity");
-    let mut store = RunEvidenceStore::open(&root.join("evidence.db"))
-        .expect("evidence store should open");
+    let mut store =
+        RunEvidenceStore::open(&root.join("evidence.db")).expect("evidence store should open");
     let snapshot = RunSnapshot::from_profile_with_volume_identities(
         RunId::new(1),
         &profile,
@@ -393,8 +426,8 @@ fn resume_blocks_legacy_local_runs_without_a_recorded_volume_identity() {
         Peer::new("source", source.clone()),
         Peer::new("destination", destination),
     );
-    let mut store = RunEvidenceStore::open(&root.join("evidence.db"))
-        .expect("evidence store should open");
+    let mut store =
+        RunEvidenceStore::open(&root.join("evidence.db")).expect("evidence store should open");
     let legacy_snapshot = RunSnapshot::from_profile(RunId::new(1), &profile, Default::default())
         .expect("legacy snapshot should be valid");
     store
@@ -418,10 +451,12 @@ fn resume_blocks_legacy_local_runs_without_a_recorded_volume_identity() {
         .load_report(RunId::new(2))
         .expect("legacy blocked resume report should persist");
     assert_eq!(blocked.status(), RunReportStatus::Blocked);
-    assert!(blocked
-        .blocked_reason()
-        .expect("legacy block should explain the reason")
-        .contains("no recorded volume identity"));
+    assert!(
+        blocked
+            .blocked_reason()
+            .expect("legacy block should explain the reason")
+            .contains("no recorded volume identity")
+    );
     assert!(source.exists());
 
     fs::remove_dir_all(&root).expect("legacy volume fixture should be removable");

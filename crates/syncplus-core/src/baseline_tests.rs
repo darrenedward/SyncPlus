@@ -6,9 +6,8 @@ use std::{
 
 use super::{
     ActionReason, AnalysisOutcome, CompletionReconciliation, InventorySnapshotItem, ItemType,
-    MetadataRequirements, MirrorEquality, ReconciliationReason, SourceInventorySnapshot,
-    SpecialistMetadataRequirements,
-    RunEvidenceStore, SyncBaseline, SyncBaselineItemStatus,
+    MetadataRequirements, MirrorEquality, ReconciliationReason, RunEvidenceStore,
+    SourceInventorySnapshot, SpecialistMetadataRequirements, SyncBaseline, SyncBaselineItemStatus,
 };
 
 fn file(path: &str, hash: u8, modified_at: i64) -> InventorySnapshotItem {
@@ -35,17 +34,18 @@ fn mirror_equality_uses_only_enabled_metadata() {
     let right = file("same.txt", 1, 20);
 
     assert!(MirrorEquality::new(MetadataRequirements::default()).equal(&left, &right));
-    assert!(!MirrorEquality::new(MetadataRequirements::new(true, true, true, true))
-        .equal(&left, &right));
+    assert!(
+        !MirrorEquality::new(MetadataRequirements::new(true, true, true, true))
+            .equal(&left, &right)
+    );
 }
 
 #[test]
 fn specialist_metadata_requirements_fail_closed_until_inventory_can_verify_them() {
     let left = file("same.txt", 1, 10);
     let right = file("same.txt", 1, 10);
-    let requirements = MetadataRequirements::default().with_specialist_metadata(
-        SpecialistMetadataRequirements::new(true, false, false),
-    );
+    let requirements = MetadataRequirements::default()
+        .with_specialist_metadata(SpecialistMetadataRequirements::new(true, false, false));
 
     assert!(!MirrorEquality::new(requirements).equal(&left, &right));
 }

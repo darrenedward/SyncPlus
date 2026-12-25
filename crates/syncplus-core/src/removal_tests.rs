@@ -106,12 +106,9 @@ fn begin_store(
 }
 
 fn begin_store_for_profile(run_id: RunId, profile: &SyncProfile) -> RunEvidenceStore {
-    let snapshot = crate::RunSnapshot::from_profile(
-        run_id,
-        profile,
-        AuthorizationSnapshot::default(),
-    )
-    .expect("test snapshot should be valid");
+    let snapshot =
+        crate::RunSnapshot::from_profile(run_id, profile, AuthorizationSnapshot::default())
+            .expect("test snapshot should be valid");
     let mut store = RunEvidenceStore::open_in_memory().expect("journal should open");
     store.begin_run(&snapshot).expect("snapshot should persist");
     store
@@ -158,7 +155,10 @@ fn verified_source_is_moved_to_recovery_and_journaled_before_next_item() {
     assert_eq!(receipt.action_id(), action.action_id());
     assert_eq!(receipt.deletion_method(), DeletionMethod::Trash);
     assert!(!source_path.exists());
-    assert_eq!(fs::read(recovery.join("item.txt")).expect("recovery item"), b"verified source");
+    assert_eq!(
+        fs::read(recovery.join("item.txt")).expect("recovery item"),
+        b"verified source"
+    );
     assert_eq!(
         crate::FileMetadataProof::capture(&recovery.join("item.txt"))
             .expect("recovery metadata")
@@ -166,10 +166,16 @@ fn verified_source_is_moved_to_recovery_and_journaled_before_next_item() {
         source_identity,
         "same-filesystem recovery should atomically move the original inode"
     );
-    assert_eq!(fs::read(destination_path).expect("installed destination"), b"verified source");
+    assert_eq!(
+        fs::read(destination_path).expect("installed destination"),
+        b"verified source"
+    );
     let sidecar = crate::RecoveryProvenance::sidecar_path(&recovery.join("item.txt"))
         .expect("custom recovery should have a sidecar path");
-    assert!(sidecar.exists(), "custom recovery must have durable provenance");
+    assert!(
+        sidecar.exists(),
+        "custom recovery must have durable provenance"
+    );
     let report = store.load_report(run_id).expect("report should load");
     assert!(matches!(
         report.items()[0].outcome(),
@@ -186,7 +192,10 @@ fn verified_source_is_moved_to_recovery_and_journaled_before_next_item() {
         .expect("removal provenance should be persisted");
     assert_eq!(provenance.action_id(), Some(action.action_id()));
     assert_eq!(provenance.recovery_method(), DeletionMethod::Trash);
-    assert_eq!(provenance.verification_state(), crate::RecoveryVerificationState::Verified);
+    assert_eq!(
+        provenance.verification_state(),
+        crate::RecoveryVerificationState::Verified
+    );
 }
 
 #[test]
@@ -234,7 +243,10 @@ fn permanent_removal_removes_only_after_verified_transfer() {
         .expect("explicit Permanent Removal should settle after verification");
 
     assert_eq!(receipt.deletion_method(), DeletionMethod::PermanentRemoval);
-    assert!(!source_path.exists(), "the explicitly selected source should be removed");
+    assert!(
+        !source_path.exists(),
+        "the explicitly selected source should be removed"
+    );
     assert_eq!(
         fs::read(destination_path).expect("installed destination"),
         b"permanently removed after proof"
@@ -314,10 +326,10 @@ fn enabled_timestamp_metadata_is_applied_before_verified_removal() {
         .expect("verified removal should settle");
 
     assert!(!source_path.exists(), "source should be removed");
-    let destination_metadata = crate::FileMetadataProof::capture(&destination_path)
-        .expect("destination metadata");
-    let recovery_metadata = crate::FileMetadataProof::capture(&recovery.join("item.txt"))
-        .expect("recovery metadata");
+    let destination_metadata =
+        crate::FileMetadataProof::capture(&destination_path).expect("destination metadata");
+    let recovery_metadata =
+        crate::FileMetadataProof::capture(&recovery.join("item.txt")).expect("recovery metadata");
     assert_eq!(
         destination_metadata.modified_at_unix_nanos(),
         recovery_metadata.modified_at_unix_nanos()
@@ -367,9 +379,15 @@ fn journal_failure_after_filesystem_removal_records_recovery_review() {
     let error = SafeDeleteExecutor::new(RecoveryMethod::trash(recovery.path.clone()))
         .settle_one(run_id, analysis.plan(), action, &replacement, &mut store)
         .expect_err("injected journal failure should be returned");
-    assert!(matches!(error, crate::SafeDeleteError::RecoveryUncertain(_)));
+    assert!(matches!(
+        error,
+        crate::SafeDeleteError::RecoveryUncertain(_)
+    ));
     assert!(!source_path.exists());
-    assert_eq!(fs::read(&recovery_path).expect("recovery item"), b"journal boundary");
+    assert_eq!(
+        fs::read(&recovery_path).expect("recovery item"),
+        b"journal boundary"
+    );
     assert!(
         fs::read_dir(&source.path)
             .expect("source directory")
@@ -380,7 +398,9 @@ fn journal_failure_after_filesystem_removal_records_recovery_review() {
                 .starts_with(".syncplus-source-guard-")),
         "the preservation guard must remain while the result is under review"
     );
-    let report = store.load_report(run_id).expect("recovery review should load");
+    let report = store
+        .load_report(run_id)
+        .expect("recovery review should load");
     assert!(matches!(
         report.items()[0].outcome(),
         crate::ActionOutcome::RecoveryReview(_)
@@ -423,7 +443,10 @@ fn unavailable_recovery_preserves_source_and_records_unresolved() {
         .settle_one(run_id, analysis.plan(), action, &replacement, &mut store)
         .expect_err("unavailable recovery must stop removal");
 
-    assert!(matches!(error, crate::SafeDeleteError::RecoveryUnavailable(_)));
+    assert!(matches!(
+        error,
+        crate::SafeDeleteError::RecoveryUnavailable(_)
+    ));
     assert_eq!(fs::read(&source_path).expect("source remains"), b"keep me");
     let report = store.load_report(run_id).expect("report should load");
     assert!(matches!(
@@ -616,11 +639,13 @@ fn recovery_root_cannot_be_the_selected_source_root() {
         .expect_err("source root cannot be a recovery target");
 
     assert!(source_path.exists());
-    assert!(store.load_report(run_id).expect("report").items()[0]
-        .outcome()
-        .eq(&crate::ActionOutcome::Unresolved(
-            crate::ActionReason::DestinationUnavailable,
-        )));
+    assert!(
+        store.load_report(run_id).expect("report").items()[0]
+            .outcome()
+            .eq(&crate::ActionOutcome::Unresolved(
+                crate::ActionReason::DestinationUnavailable,
+            ))
+    );
 }
 
 #[cfg(unix)]
@@ -680,11 +705,16 @@ fn cross_filesystem_recovery_verifies_copy_before_source_removal() {
         .expect("cross-filesystem recovery should settle");
 
     assert!(!source_path.exists());
-    assert_eq!(fs::read(recovery.join("item.txt")).expect("recovery item"), contents);
-    assert!(store.load_report(run_id).expect("report").items()[0]
-        .journal()
-        .removal_result()
-        .is_some());
+    assert_eq!(
+        fs::read(recovery.join("item.txt")).expect("recovery item"),
+        contents
+    );
+    assert!(
+        store.load_report(run_id).expect("report").items()[0]
+            .journal()
+            .removal_result()
+            .is_some()
+    );
 }
 
 #[test]
@@ -775,5 +805,8 @@ fn interruption_after_removal_start_requires_recovery_review() {
         crate::ActionOutcome::RecoveryReview(crate::ActionReason::InterruptedBoundary)
     ));
     assert!(!source_path.exists());
-    assert_eq!(fs::read(recovery.join("item.txt")).expect("recovered item"), b"boundary");
+    assert_eq!(
+        fs::read(recovery.join("item.txt")).expect("recovered item"),
+        b"boundary"
+    );
 }

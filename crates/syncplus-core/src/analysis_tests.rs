@@ -8,8 +8,8 @@ use std::{
 use std::os::unix::fs::symlink;
 
 use crate::{
-    AnalysisError, AnalysisOutcome, DeletionMethod, FreshAnalysis, ItemType, OneWaySource,
-    Peer, PeerSide, PlanActionKind, SyncMode, SyncOptions, SyncProfile,
+    AnalysisError, AnalysisOutcome, DeletionMethod, FreshAnalysis, ItemType, OneWaySource, Peer,
+    PeerSide, PlanActionKind, SyncMode, SyncOptions, SyncProfile,
 };
 
 static NEXT_TEST_DIRECTORY: AtomicU64 = AtomicU64::new(0);
@@ -67,33 +67,47 @@ fn mirror_first_run_plans_one_sided_items_in_both_directions_without_deletion() 
     let analysis = FreshAnalysis::analyze(&profile).expect("Mirror peers should be analyzable");
     assert_eq!(analysis.specification().mode(), SyncMode::Mirror);
     assert_eq!(analysis.plan().actions().len(), 2);
-    assert!(analysis.plan().actions().iter().all(|action| {
-        action.kind() == PlanActionKind::CopyToDestination
-    }));
+    assert!(
+        analysis
+            .plan()
+            .actions()
+            .iter()
+            .all(|action| { action.kind() == PlanActionKind::CopyToDestination })
+    );
     assert_eq!(analysis.plan().summary().considered_count(), 2);
     assert_eq!(analysis.plan().summary().included_count(), 2);
-    assert!(analysis
-        .plan()
-        .approved_scope()
-        .included_paths()
-        .any(|path| path == Path::new("from-a.txt")));
-    assert!(analysis
-        .plan()
-        .approved_scope()
-        .included_paths()
-        .any(|path| path == Path::new("from-b.txt")));
+    assert!(
+        analysis
+            .plan()
+            .approved_scope()
+            .included_paths()
+            .any(|path| path == Path::new("from-a.txt"))
+    );
+    assert!(
+        analysis
+            .plan()
+            .approved_scope()
+            .included_paths()
+            .any(|path| path == Path::new("from-b.txt"))
+    );
     assert!(analysis.plan().actions().iter().any(|action| {
         action.relative_path() == Path::new("from-a.txt") && action.source_side() == PeerSide::PeerA
     }));
     assert!(analysis.plan().actions().iter().any(|action| {
         action.relative_path() == Path::new("from-b.txt") && action.source_side() == PeerSide::PeerB
     }));
-    assert!(analysis
-        .plan()
-        .actions()
-        .iter()
-        .all(|action| action.consequence().contains("Peer")));
-    assert!(analysis.plan().actions().iter().all(|action| !analysis.plan().is_deletion_candidate(action.relative_path())));
+    assert!(
+        analysis
+            .plan()
+            .actions()
+            .iter()
+            .all(|action| action.consequence().contains("Peer"))
+    );
+    assert!(analysis.plan().actions().iter().all(|action| {
+        !analysis
+            .plan()
+            .is_deletion_candidate(action.relative_path())
+    }));
 }
 
 #[test]
@@ -123,11 +137,13 @@ fn hidden_items_are_included_and_inventory_records_identity_type_metadata_and_ou
     assert_eq!(hidden.metadata().size(), 6);
     assert_eq!(hidden_directory.item_type(), ItemType::Directory);
     assert_eq!(hidden_directory.outcome(), AnalysisOutcome::Included);
-    assert!(analysis
-        .source_inventory()
-        .approved_scope()
-        .included_paths()
-        .any(|path| path == Path::new(".hidden")));
+    assert!(
+        analysis
+            .source_inventory()
+            .approved_scope()
+            .included_paths()
+            .any(|path| path == Path::new(".hidden"))
+    );
 }
 
 #[test]
@@ -136,21 +152,34 @@ fn one_way_analysis_uses_the_existing_source_named_destination_child() {
     let destination_parent = TestDirectory::new("mapped-destination-parent");
     let destination_child = destination_parent.join(source.path.file_name().expect("source name"));
     fs::create_dir_all(&destination_child).expect("destination child should be creatable");
-    write_file(&destination_parent.join("outside-the-sync.txt"), b"must not be inventoried");
-    write_file(&destination_child.join("inside-the-sync.txt"), b"destination item");
+    write_file(
+        &destination_parent.join("outside-the-sync.txt"),
+        b"must not be inventoried",
+    );
+    write_file(
+        &destination_child.join("inside-the-sync.txt"),
+        b"destination item",
+    );
 
     let profile = profile(&source, &destination_parent);
     let analysis = FreshAnalysis::analyze(&profile).expect("mapped peers should be analyzable");
 
-    assert_eq!(analysis.destination_inventory().root(), destination_child.as_path());
-    assert!(analysis
-        .destination_inventory()
-        .item("outside-the-sync.txt")
-        .is_none());
-    assert!(analysis
-        .destination_inventory()
-        .item("inside-the-sync.txt")
-        .is_some());
+    assert_eq!(
+        analysis.destination_inventory().root(),
+        destination_child.as_path()
+    );
+    assert!(
+        analysis
+            .destination_inventory()
+            .item("outside-the-sync.txt")
+            .is_none()
+    );
+    assert!(
+        analysis
+            .destination_inventory()
+            .item("inside-the-sync.txt")
+            .is_some()
+    );
 }
 
 #[test]
@@ -163,14 +192,18 @@ fn only_owned_syncplus_transfer_artifacts_are_hidden_from_user_inventory() {
 
     let analysis = FreshAnalysis::analyze(&profile(&source, &destination))
         .expect("reserved partial artifacts should not affect analysis");
-    assert!(analysis
-        .source_inventory()
-        .item(".syncplus-partial-123-copy.txt")
-        .is_none());
-    assert!(analysis
-        .source_inventory()
-        .item(".syncplus-user-file.txt")
-        .is_some());
+    assert!(
+        analysis
+            .source_inventory()
+            .item(".syncplus-partial-123-copy.txt")
+            .is_none()
+    );
+    assert!(
+        analysis
+            .source_inventory()
+            .item(".syncplus-user-file.txt")
+            .is_some()
+    );
     assert!(analysis.source_inventory().item("visible.txt").is_some());
 }
 
@@ -208,11 +241,13 @@ fn exclusions_are_recorded_outside_scope_and_never_become_candidates() {
         assert_eq!(item.outcome(), AnalysisOutcome::Excluded);
     }
 
-    assert!(analysis
-        .source_inventory()
-        .approved_scope()
-        .included_paths()
-        .all(|path| path != Path::new("skip.tmp")));
+    assert!(
+        analysis
+            .source_inventory()
+            .approved_scope()
+            .included_paths()
+            .all(|path| path != Path::new("skip.tmp"))
+    );
     assert_eq!(
         analysis.plan().summary().excluded_count(),
         analysis.source_inventory().excluded_items().count()
@@ -253,10 +288,9 @@ fn one_way_source_authority_can_select_peer_b() {
     write_file(&peer_a.join("same.txt"), b"peer-a version");
     write_file(&peer_b.join("same.txt"), b"peer-b version");
 
-    let analysis = FreshAnalysis::analyze(
-        &profile(&peer_a, &peer_b).with_source(OneWaySource::PeerB),
-    )
-    .expect("peer B should be selectable as the authoritative source");
+    let analysis =
+        FreshAnalysis::analyze(&profile(&peer_a, &peer_b).with_source(OneWaySource::PeerB))
+            .expect("peer B should be selectable as the authoritative source");
     let action = analysis
         .plan()
         .action_for("same.txt")
@@ -275,8 +309,8 @@ fn plan_summary_reports_action_counts_and_applicable_sizes() {
     write_file(&destination.join("overwrite.txt"), b"old");
     write_file(&destination.join("orphan.txt"), b"orphan");
 
-    let analysis = FreshAnalysis::analyze(
-        &profile(&source, &destination).with_options(SyncOptions {
+    let analysis =
+        FreshAnalysis::analyze(&profile(&source, &destination).with_options(SyncOptions {
             safe_delete: false,
             destination_cleanup: true,
             deletion_method: None,
@@ -284,16 +318,17 @@ fn plan_summary_reports_action_counts_and_applicable_sizes() {
             partial_transfer_policy: Default::default(),
             retry_policy: Default::default(),
             bandwidth_limit_kib_per_second: None,
-        }),
-    )
-    .expect("the summary should be based on a valid process specification");
+        }))
+        .expect("the summary should be based on a valid process specification");
     let summary = analysis.plan().summary();
 
-    assert!(analysis
-        .plan()
-        .actions()
-        .iter()
-        .all(|action| !action.consequence().trim().is_empty()));
+    assert!(
+        analysis
+            .plan()
+            .actions()
+            .iter()
+            .all(|action| !action.consequence().trim().is_empty())
+    );
     assert_eq!(summary.copy_count(), 1);
     assert_eq!(summary.copy_bytes(), 4);
     assert_eq!(summary.overwrite_count(), 1);
@@ -354,8 +389,16 @@ fn symlinks_are_inventoried_as_links_without_following_their_targets() {
         .expect("the symlink should be inventoried");
 
     assert_eq!(link.item_type(), ItemType::Symlink);
-    assert_eq!(link.metadata().symlink_target(), Some(Path::new("target.txt")));
-    assert!(analysis.source_inventory().item("link.txt/target.txt").is_none());
+    assert_eq!(
+        link.metadata().symlink_target(),
+        Some(Path::new("target.txt"))
+    );
+    assert!(
+        analysis
+            .source_inventory()
+            .item("link.txt/target.txt")
+            .is_none()
+    );
 }
 
 #[test]
@@ -396,7 +439,8 @@ fn safe_delete_and_destination_cleanup_actions_follow_validated_process_options(
         bandwidth_limit_kib_per_second: None,
     });
 
-    let analysis = FreshAnalysis::analyze(&profile).expect("explicit destructive options are valid");
+    let analysis =
+        FreshAnalysis::analyze(&profile).expect("explicit destructive options are valid");
     let kinds: Vec<_> = analysis
         .plan()
         .actions()
