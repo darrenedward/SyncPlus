@@ -31,7 +31,7 @@ use syncplus_core::{
 
 use crate::chrome::{self, ChromeAccent, ChromeSurface, OverviewAction};
 use crate::folder_dialog::PendingFolderPick;
-use crate::theme::{self, BrandTheme, TypeRole, add_singleline, singleline_edit};
+use crate::theme::{self, BrandTheme, FIELD_HEIGHT, TypeRole, add_singleline, singleline_edit};
 use crate::tray::{self, TrayCommand, TrayRuntime};
 use crate::workspace::{
     self, AnalysisKind, AnalysisPhase, FolderGate, ReconnectPrompt, WorkspaceTab,
@@ -4963,8 +4963,7 @@ impl SyncPlusApp {
                 });
             }
             WorkspaceTab::Options => {
-                card_frame(ui).show(ui, |ui| {
-                    ui.label(egui::RichText::new("Exclusions").size(16.0).strong());
+                options_section(ui, "Exclusions", |ui| {
                     ui.label(
                         egui::RichText::new(
                             "One list, one pattern per line. File patterns such as *.tmp and folder patterns such as node_modules/ both belong here. Excluded items are not copied and not deleted.",
@@ -4985,10 +4984,7 @@ impl SyncPlusApp {
                     );
                     ui.horizontal_wrapped(|ui| {
                         for (pattern, caption) in workspace::COMMON_PATTERNS {
-                            if compact_button(ui, pattern)
-                                .on_hover_text(caption)
-                                .clicked()
-                            {
+                            if compact_button(ui, pattern).on_hover_text(caption).clicked() {
                                 workspace::append_pattern(&mut self.form.exclusions, pattern);
                             }
                         }
@@ -5009,8 +5005,7 @@ impl SyncPlusApp {
                         .color(palette.muted),
                     );
                 });
-                card_frame(ui).show(ui, |ui| {
-                    ui.label(egui::RichText::new("Safe Delete").size(16.0).strong());
+                options_section(ui, "Safe Delete", |ui| {
                     ui.label(
                         egui::RichText::new(
                             "When enabled, each source item is removed only after independent verification. Recoverable Trash is used where supported; uncertainty always preserves the source.",
@@ -5027,15 +5022,19 @@ impl SyncPlusApp {
                     ui.add_space(8.0);
                     let safe_delete_available = self.form.mode == SyncMode::OneWay;
                     if safe_delete_available {
-                        ui.checkbox(
+                        option_toggle(
+                            ui,
                             &mut self.form.safe_delete,
                             "Enable Safe Delete for verified source removals",
+                            OptionToggleTone::Recoverable,
                         );
                     } else {
                         ui.add_enabled_ui(false, |ui| {
-                            ui.checkbox(
+                            option_toggle(
+                                ui,
                                 &mut self.form.safe_delete,
                                 "Enable Safe Delete for verified source removals",
+                                OptionToggleTone::Recoverable,
                             );
                         });
                         ui.label(
@@ -5086,47 +5085,58 @@ impl SyncPlusApp {
                     }
                 });
                 if self.settings.mode() == ApplicationMode::Advanced {
-                    card_frame(ui).show(ui, |ui| {
-                ui.label(egui::RichText::new("Advanced safety options").size(16.0).strong());
-                ui.label(
+                    options_section(ui, "Advanced Safety", |ui| {
+                        ui.label(
                     egui::RichText::new(
                         "Named options only. Fresh Analysis, verification, and Execution Confirmation still apply.",
                     )
                     .color(palette.muted),
                 );
-                ui.add_space(8.0);
-                    ui.checkbox(&mut self.form.destination_cleanup, "Destination Cleanup");
-                    ui.label(
+                        ui.add_space(8.0);
+                        option_toggle(
+                            ui,
+                            &mut self.form.destination_cleanup,
+                            "Destination Cleanup",
+                            OptionToggleTone::Recoverable,
+                        );
+                        ui.label(
                         egui::RichText::new(
                             "Destination Cleanup removes destination items that are absent from the current source inventory. It is Advanced Mode only and remains subject to Fresh Analysis, verification, and reconciliation.",
                         )
                         .small()
                         .color(palette.muted),
                     );
-                    ui.separator();
-                    ui.label("Unattended authorization (explicit and profile-specific)");
-                    let destructive_actions_enabled = self.form.safe_delete || self.form.destination_cleanup;
-                    if self.form.clone_source.is_none() && destructive_actions_enabled {
-                        let mut allow_destructive = self
-                            .form
-                            .profile_authorizations
-                            .allow_unattended_destructive();
-                        ui.checkbox(
-                            &mut allow_destructive,
-                            "Authorize unattended Safe Delete or Destination Cleanup",
-                        );
-                        self.form.profile_authorizations = AuthorizationSnapshot::new(
-                            allow_destructive,
-                            self.form.profile_authorizations.allow_unattended_permanent_removal(),
-                        );
-                    } else if !destructive_actions_enabled {
-                        self.form.profile_authorizations = AuthorizationSnapshot::new(
-                            false,
-                            self.form.profile_authorizations.allow_unattended_permanent_removal(),
-                        );
-                        ui.label("Enable Safe Delete or Destination Cleanup before authorizing unattended destructive actions.");
-                    } else {
-                        ui.label(if self
+                        ui.separator();
+                        ui.label("Unattended authorization (explicit and profile-specific)");
+                        let destructive_actions_enabled =
+                            self.form.safe_delete || self.form.destination_cleanup;
+                        if self.form.clone_source.is_none() && destructive_actions_enabled {
+                            let mut allow_destructive = self
+                                .form
+                                .profile_authorizations
+                                .allow_unattended_destructive();
+                            option_toggle(
+                                ui,
+                                &mut allow_destructive,
+                                "Authorize unattended Safe Delete or Destination Cleanup",
+                                OptionToggleTone::Recoverable,
+                            );
+                            self.form.profile_authorizations = AuthorizationSnapshot::new(
+                                allow_destructive,
+                                self.form
+                                    .profile_authorizations
+                                    .allow_unattended_permanent_removal(),
+                            );
+                        } else if !destructive_actions_enabled {
+                            self.form.profile_authorizations = AuthorizationSnapshot::new(
+                                false,
+                                self.form
+                                    .profile_authorizations
+                                    .allow_unattended_permanent_removal(),
+                            );
+                            ui.label("Enable Safe Delete or Destination Cleanup before authorizing unattended destructive actions.");
+                        } else {
+                            ui.label(if self
                             .form
                             .profile_authorizations
                             .allow_unattended_destructive()
@@ -5135,184 +5145,221 @@ impl SyncPlusApp {
                         } else {
                             "This clone does not authorize unattended destructive actions."
                         });
-                    }
-                    if self.form.deletion_method == Some(DeletionMethod::PermanentRemoval) {
-                        let mut allow_permanent = self
-                            .form
-                            .profile_authorizations
-                            .allow_unattended_permanent_removal();
-                        ui.checkbox(
-                            &mut allow_permanent,
-                            "Authorize unattended Permanent Removal (irreversible; Advanced only)",
-                        );
-                        self.form.profile_authorizations = AuthorizationSnapshot::new(
-                            self.form.profile_authorizations.allow_unattended_destructive(),
-                            allow_permanent,
-                        );
-                        ui.label("Permanent Removal requires this separate authorization for unattended scheduled runs.");
-                        ui.label(
+                        }
+                        if self.form.deletion_method == Some(DeletionMethod::PermanentRemoval) {
+                            let mut allow_permanent = self
+                                .form
+                                .profile_authorizations
+                                .allow_unattended_permanent_removal();
+                            option_toggle(
+                                ui,
+                                &mut allow_permanent,
+                                "Authorize unattended Permanent Removal (irreversible; Advanced only)",
+                                OptionToggleTone::Irreversible,
+                            );
+                            self.form.profile_authorizations = AuthorizationSnapshot::new(
+                                self.form
+                                    .profile_authorizations
+                                    .allow_unattended_destructive(),
+                                allow_permanent,
+                            );
+                            ui.label("Permanent Removal requires this separate authorization for unattended scheduled runs.");
+                            ui.label(
                             egui::RichText::new(
                                 "Permanent Removal is irreversible. It is never used as a fallback when Trash is unavailable.",
                             )
                             .small()
                             .color(palette.warning),
                         );
-                    } else {
-                        if self
-                            .form
-                            .profile_authorizations
-                            .allow_unattended_permanent_removal()
-                        {
-                            self.form.profile_authorizations = AuthorizationSnapshot::new(
-                                self.form.profile_authorizations.allow_unattended_destructive(),
-                                false,
-                            );
+                        } else {
+                            if self
+                                .form
+                                .profile_authorizations
+                                .allow_unattended_permanent_removal()
+                            {
+                                self.form.profile_authorizations = AuthorizationSnapshot::new(
+                                    self.form
+                                        .profile_authorizations
+                                        .allow_unattended_destructive(),
+                                    false,
+                                );
+                            }
+                            ui.label("Unattended Permanent Removal remains disabled unless Permanent Removal is selected.");
                         }
-                        ui.label("Unattended Permanent Removal remains disabled unless Permanent Removal is selected.");
-                    }
-                    ui.separator();
-                    ui.label(egui::RichText::new("Mirror Equality").size(15.0).strong());
-                    ui.label(
+                    });
+                    options_section(ui, "Comparison & Metadata", |ui| {
+                        ui.label(egui::RichText::new("Mirror Equality").size(15.0).strong());
+                        ui.label(
                         egui::RichText::new(
                             "For Mirror Sync, items are the same when their content and item type match. The metadata choices below add the selected permissions, timestamps, ownership, ACL, or extended-attribute checks to that comparison.",
                         )
                         .small()
                         .color(palette.muted),
                     );
-                    ui.label(egui::RichText::new("Metadata preservation (validated named options)").strong());
-                    ui.label(
+                        ui.label(
+                            egui::RichText::new("Metadata preservation (validated named options)")
+                                .strong(),
+                        );
+                        ui.label(
                         egui::RichText::new(
                             "These options are checked at both endpoints. If a selected capability cannot be preserved and verified, precheck blocks the run; it never counts unsupported metadata as success.",
                         )
                         .small()
                         .color(palette.muted),
                     );
-                    ui.label(
+                        ui.label(
                         egui::RichText::new(
                             "Executable permissions and timestamps are included in Mirror Equality only when selected. Specialist metadata must be supported and verified before it can contribute to equality.",
                         )
                         .small()
                         .color(palette.muted),
                     );
-                    ui.checkbox(
-                        &mut self.form.executable_permissions,
-                        "Preserve and verify executable permissions",
-                    );
-                    ui.label(
+                        option_toggle(
+                            ui,
+                            &mut self.form.executable_permissions,
+                            "Preserve and verify executable permissions",
+                            OptionToggleTone::Standard,
+                        );
+                        ui.label(
                         egui::RichText::new(
                             "Executable permissions preserves the file's execute bits where the endpoint supports them.",
                         )
                         .small()
                         .color(palette.muted),
                     );
-                    ui.checkbox(&mut self.form.timestamps, "Preserve and verify timestamps");
-                    ui.label(
+                        option_toggle(
+                            ui,
+                            &mut self.form.timestamps,
+                            "Preserve and verify timestamps",
+                            OptionToggleTone::Standard,
+                        );
+                        ui.label(
                         egui::RichText::new(
                             "Timestamps preserves and compares modification times; filesystem timestamp precision may limit equality.",
                         )
                         .small()
                         .color(palette.muted),
                     );
-                    ui.checkbox(&mut self.form.ownership, "Preserve and verify ownership");
-                    ui.label(
+                        option_toggle(
+                            ui,
+                            &mut self.form.ownership,
+                            "Preserve and verify ownership",
+                            OptionToggleTone::Standard,
+                        );
+                        ui.label(
                         egui::RichText::new(
                             "Ownership preserves owner and group where the endpoint permits it; unsupported or unverified ownership blocks the run.",
                         )
                         .small()
                         .color(palette.muted),
                     );
-                    ui.checkbox(
-                        &mut self.form.access_control_lists,
-                        "Preserve and verify access-control lists",
-                    );
-                    ui.label(
+                        option_toggle(
+                            ui,
+                            &mut self.form.access_control_lists,
+                            "Preserve and verify access-control lists",
+                            OptionToggleTone::Standard,
+                        );
+                        ui.label(
                         egui::RichText::new(
                             "Access-control lists preserves ACL entries where supported; both endpoints must report verified ACL capability.",
                         )
                         .small()
                         .color(palette.muted),
                     );
-                    ui.checkbox(
-                        &mut self.form.extended_attributes,
-                        "Preserve and verify extended attributes",
-                    );
-                    ui.label(
+                        option_toggle(
+                            ui,
+                            &mut self.form.extended_attributes,
+                            "Preserve and verify extended attributes",
+                            OptionToggleTone::Standard,
+                        );
+                        ui.label(
                         egui::RichText::new(
                             "Extended attributes preserves xattrs where supported; inability to verify them keeps the run unresolved.",
                         )
                         .small()
                         .color(palette.muted),
                     );
-                    ui.separator();
-                    ui.label("Transfer resilience");
-                    ui.horizontal(|ui| {
-                        ui.label("Partial transfer");
-                        ui.radio_value(
-                            &mut self.form.partial_transfer_policy,
-                            PartialTransferPolicy::Cleanup,
-                            "Clean up failed partial files",
-                        );
-                        ui.radio_value(
-                            &mut self.form.partial_transfer_policy,
-                            PartialTransferPolicy::KeepPartialForResume,
-                            "Keep for reviewed resume",
-                        );
                     });
-                    ui.horizontal(|ui| {
-                        ui.label("Retry attempts");
-                        ui.add(singleline_edit(&mut self.form.retry_attempts).desired_width(55.0));
-                        ui.label("Initial delay (ms)");
-                        ui.add(
-                            singleline_edit(&mut self.form.retry_delay_millis).desired_width(75.0),
-                        );
-                    });
-                    ui.label(
+                    options_section(ui, "Transfer Resilience", |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label("Partial transfer");
+                            ui.radio_value(
+                                &mut self.form.partial_transfer_policy,
+                                PartialTransferPolicy::Cleanup,
+                                "Clean up failed partial files",
+                            );
+                            ui.radio_value(
+                                &mut self.form.partial_transfer_policy,
+                                PartialTransferPolicy::KeepPartialForResume,
+                                "Keep for reviewed resume",
+                            );
+                        });
+                        ui.horizontal(|ui| {
+                            ui.label("Retry attempts");
+                            ui.add(
+                                singleline_edit(&mut self.form.retry_attempts).desired_width(55.0),
+                            );
+                            ui.label("Initial delay (ms)");
+                            ui.add(
+                                singleline_edit(&mut self.form.retry_delay_millis)
+                                    .desired_width(75.0),
+                            );
+                        });
+                        ui.label(
                         egui::RichText::new(
                             "Choose 1–10 attempts and an initial delay from 0 to 3,600,000 ms. Only typed transient transfer or connection failures are retried; delays increase between attempts, completed actions are not replayed, and verification or recovery failures are never retried as transport failures.",
                         )
                         .small()
                         .color(palette.muted),
                     );
-                    ui.horizontal(|ui| {
-                        ui.label("Bandwidth limit (KiB/s)");
-                        ui.add(
-                            singleline_edit(&mut self.form.bandwidth_limit_kib_per_second)
-                                .desired_width(100.0)
-                                .hint_text("unlimited"),
-                        );
-                    });
-                    ui.label(
+                        ui.horizontal(|ui| {
+                            ui.label("Bandwidth limit (KiB/s)");
+                            ui.add(
+                                singleline_edit(&mut self.form.bandwidth_limit_kib_per_second)
+                                    .desired_width(100.0)
+                                    .hint_text("unlimited"),
+                            );
+                        });
+                        ui.label(
                         egui::RichText::new(
                             "Leave this empty for unlimited transfer speed. The value is validated and applied as a named rsync bandwidth option.",
                         )
                         .small()
                         .color(palette.muted),
                     );
-                    ui.separator();
-                    ui.label("Background Scheduler (Advanced Mode only)");
-                    ui.checkbox(
-                        &mut self.form.schedule_enabled,
-                        "Enable recurring Unattended Run for this Sync Profile",
-                    );
-                    ui.horizontal(|ui| {
-                        ui.label("Every (minutes)");
-                        ui.add(
-                            singleline_edit(&mut self.form.schedule_interval_minutes)
-                                .desired_width(70.0),
-                        );
-                        ui.label("Timezone");
-                        ui.add(
-                            singleline_edit(&mut self.form.schedule_timezone).desired_width(150.0),
-                        );
                     });
-                    ui.label("Scheduled launches run as this OS user through the same safety workflow; no root service or hidden credential prompt is used.");
-                    ui.label("The next run is persisted by the Background Scheduler. Editing or disabling this schedule never changes an active Run's frozen Profile Snapshot.");
-                    ui.label("Transport is selected through the typed Local or SSH endpoint fields. Command editing is not available.");
-                    ui.label("These options remain subject to Fresh Analysis, verification, and explicit Execution Confirmation.");
-            });
+                    options_section(ui, "Scheduling & Automation", |ui| {
+                        ui.label(
+                            egui::RichText::new("Background Scheduler (Advanced Mode only)")
+                                .strong(),
+                        );
+                        option_toggle(
+                            ui,
+                            &mut self.form.schedule_enabled,
+                            "Enable recurring Unattended Run for this Sync Profile",
+                            OptionToggleTone::Standard,
+                        );
+                        ui.horizontal(|ui| {
+                            ui.label("Every (minutes)");
+                            ui.add(
+                                singleline_edit(&mut self.form.schedule_interval_minutes)
+                                    .desired_width(70.0),
+                            );
+                            ui.label("Timezone");
+                            ui.add(
+                                singleline_edit(&mut self.form.schedule_timezone)
+                                    .desired_width(150.0),
+                            );
+                        });
+                        ui.label("Scheduled launches run as this OS user through the same safety workflow; no root service or hidden credential prompt is used.");
+                        ui.label("The next run is persisted by the Background Scheduler. Editing or disabling this schedule never changes an active Run's frozen Profile Snapshot.");
+                    });
+                    options_section(ui, "Transport & Diagnostics", |ui| {
+                        ui.label("Transport is selected through the typed Local or SSH endpoint fields. Command editing is not available.");
+                        ui.label("These options remain subject to Fresh Analysis, verification, and explicit Execution Confirmation.");
+                    });
                 } else {
-                    card_frame(ui).show(ui, |ui| {
-                        ui.label(egui::RichText::new("Simple Mode").strong());
+                    options_section(ui, "Simple Mode", |ui| {
                         ui.label(
                             egui::RichText::new(
                                 "Destination Cleanup, schedules, and unattended authorization stay in Advanced Mode. Safe Delete above uses recoverable Trash and remains off until you enable it.",
@@ -8977,6 +9024,182 @@ fn card_frame(ui: &egui::Ui) -> egui::Frame {
         .outer_margin(egui::Margin::symmetric(0, 6))
 }
 
+fn options_section(ui: &mut egui::Ui, title: &str, add_contents: impl FnOnce(&mut egui::Ui)) {
+    options_section_frame(ui).show(ui, |ui| {
+        options_section_heading(ui, title);
+        ui.add_space(2.0);
+        option_control_style(ui);
+        add_contents(ui);
+    });
+}
+
+#[derive(Debug, Clone, Copy)]
+enum OptionToggleTone {
+    Standard,
+    Recoverable,
+    Irreversible,
+}
+
+fn option_toggle(
+    ui: &mut egui::Ui,
+    value: &mut bool,
+    label: &str,
+    tone: OptionToggleTone,
+) -> egui::Response {
+    let palette = ui_palette(ui);
+    let enabled = ui.is_enabled();
+    let (rect, _) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), FIELD_HEIGHT),
+        egui::Sense::hover(),
+    );
+    let id = ui.make_persistent_id(("option-toggle", label));
+    let mut response = ui.interact(rect, id, egui::Sense::click());
+
+    if enabled && response.clicked() {
+        *value = !*value;
+        response.mark_changed();
+        response.request_focus();
+    }
+
+    if enabled
+        && response.has_focus()
+        && ui.input(|input| {
+            input.key_pressed(egui::Key::Space) || input.key_pressed(egui::Key::Enter)
+        })
+    {
+        *value = !*value;
+        response.mark_changed();
+    }
+
+    let on_color = match tone {
+        OptionToggleTone::Standard => palette.success,
+        OptionToggleTone::Recoverable => palette.warning,
+        OptionToggleTone::Irreversible => palette.danger,
+    };
+    let track = egui::Rect::from_center_size(
+        egui::pos2(rect.right() - 24.0, rect.center().y),
+        egui::vec2(44.0, 24.0),
+    );
+    let (track_fill, track_stroke, thumb_fill) = if !enabled {
+        (palette.border_subtle, palette.border, palette.muted)
+    } else if *value {
+        (on_color, on_color, palette.on_success)
+    } else {
+        (palette.elevated, palette.steel, palette.steel)
+    };
+    ui.painter()
+        .rect_filled(track, egui::CornerRadius::same(12), track_fill);
+    ui.painter().rect_stroke(
+        track,
+        egui::CornerRadius::same(12),
+        egui::Stroke::new(1.0, track_stroke),
+        egui::StrokeKind::Inside,
+    );
+    let thumb_x = if *value {
+        track.right() - 12.0
+    } else {
+        track.left() + 12.0
+    };
+    ui.painter()
+        .circle_filled(egui::pos2(thumb_x, track.center().y), 8.0, thumb_fill);
+    ui.painter().text(
+        rect.left_center(),
+        egui::Align2::LEFT_CENTER,
+        label,
+        egui::TextStyle::Body.resolve(ui.style()),
+        if enabled { palette.text } else { palette.muted },
+    );
+    ui.painter().text(
+        egui::pos2(track.left() - 10.0, track.center().y),
+        egui::Align2::RIGHT_CENTER,
+        if *value { "On" } else { "Off" },
+        egui::TextStyle::Body.resolve(ui.style()),
+        if *value && enabled {
+            on_color
+        } else {
+            palette.muted
+        },
+    );
+    if response.has_focus() {
+        ui.painter().rect_stroke(
+            track.expand(3.0),
+            egui::CornerRadius::same(15),
+            egui::Stroke::new(2.0, palette.copper),
+            egui::StrokeKind::Outside,
+        );
+    }
+
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::WidgetType::Checkbox, enabled, *value, label)
+    });
+    response.on_hover_text(format!(
+        "{label}: {}. Click or press Space to change.",
+        if *value { "On" } else { "Off" }
+    ))
+}
+
+fn option_control_style(ui: &mut egui::Ui) {
+    let palette = ui_palette(ui);
+    let widgets = &mut ui.style_mut().visuals.widgets;
+    widgets.noninteractive.bg_stroke = egui::Stroke::new(1.25, palette.border);
+    widgets.noninteractive.fg_stroke = egui::Stroke::new(1.25, palette.muted);
+    widgets.inactive.bg_stroke = egui::Stroke::new(1.5, palette.steel);
+    widgets.inactive.fg_stroke = egui::Stroke::new(1.5, palette.copper);
+    widgets.hovered.bg_stroke = egui::Stroke::new(1.5, palette.copper);
+    widgets.hovered.fg_stroke = egui::Stroke::new(1.75, palette.copper);
+    widgets.active.bg_stroke = egui::Stroke::new(1.5, palette.copper);
+    widgets.active.fg_stroke = egui::Stroke::new(2.0, palette.copper);
+    widgets.open.bg_stroke = egui::Stroke::new(1.5, palette.copper);
+    widgets.open.fg_stroke = egui::Stroke::new(1.75, palette.copper);
+}
+
+fn options_section_frame(ui: &egui::Ui) -> egui::Frame {
+    let palette = ui_palette(ui);
+    egui::Frame::new()
+        .fill(palette.elevated)
+        .stroke(egui::Stroke::new(1.0, palette.border))
+        .corner_radius(egui::CornerRadius::same(10))
+        .inner_margin(egui::Margin::symmetric(14, 10))
+        .outer_margin(egui::Margin::symmetric(0, 6))
+}
+
+fn options_section_heading(ui: &mut egui::Ui, title: &str) {
+    let palette = ui_palette(ui);
+    let height = 26.0;
+    let (rect, _) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), height),
+        egui::Sense::hover(),
+    );
+    let galley = ui.painter().layout_no_wrap(
+        title.to_owned(),
+        egui::FontId::proportional(15.0),
+        palette.steel,
+    );
+    let title_half_width = galley.size().x / 2.0;
+    let line_gap = 10.0;
+    let center = rect.center();
+    let line_y = center.y;
+    let line_stroke = egui::Stroke::new(1.0, palette.border);
+    let left_line_end = center.x - title_half_width - line_gap;
+    let right_line_start = center.x + title_half_width + line_gap;
+    if left_line_end > rect.left() {
+        ui.painter()
+            .hline(rect.left()..=left_line_end, line_y, line_stroke);
+    }
+    if right_line_start < rect.right() {
+        ui.painter()
+            .hline(right_line_start..=rect.right(), line_y, line_stroke);
+    }
+    ui.painter().galley(
+        egui::pos2(
+            center.x - title_half_width,
+            center.y - galley.size().y / 2.0,
+        ),
+        galley,
+        palette.steel,
+    );
+}
+
 fn inset_frame(ui: &egui::Ui) -> egui::Frame {
     let palette = ui_palette(ui);
     egui::Frame::new()
@@ -10926,6 +11149,10 @@ mod tests {
             "Simple Mode must explain symlink handling in {simple}"
         );
         assert!(
+            simple_texts.iter().any(|text| text.trim() == "Off"),
+            "Simple Mode must show the Safe Delete switch state as Off in {simple}"
+        );
+        assert!(
             !simple_texts
                 .iter()
                 .any(|text| text.trim() == "Destination Cleanup"),
@@ -10958,9 +11185,25 @@ mod tests {
         app.form.deletion_method = Some(DeletionMethod::PermanentRemoval);
         let (advanced_texts, _) = painted_output_for(&mut app, ThemePreference::Light);
         let advanced = advanced_texts.join("\n");
+        for section in [
+            "Advanced Safety",
+            "Comparison & Metadata",
+            "Transfer Resilience",
+            "Scheduling & Automation",
+            "Transport & Diagnostics",
+        ] {
+            assert!(
+                advanced_texts.iter().any(|text| text.trim() == section),
+                "Advanced Mode must render the {section} section heading in {advanced}"
+            );
+        }
         assert!(
             advanced.contains("Destination Cleanup"),
             "Advanced Mode must show Destination Cleanup in {advanced}"
+        );
+        assert!(
+            advanced_texts.iter().any(|text| text.trim() == "On"),
+            "Advanced Mode must show enabled switch states as On in {advanced}"
         );
         assert!(
             advanced.contains("Permanent Removal (irreversible; separate authorization)"),
