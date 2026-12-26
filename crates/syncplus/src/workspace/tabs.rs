@@ -40,7 +40,7 @@ pub fn draw_tab_bar(ui: &mut egui::Ui, selected: &mut WorkspaceTab, theme: Brand
     for (index, tab) in WorkspaceTab::ALL.into_iter().enumerate() {
         let is_selected = *selected == tab;
         let color = if is_selected {
-            theme.copper
+            theme.primary
         } else {
             theme.muted
         };
@@ -66,13 +66,13 @@ pub fn draw_tab_bar(ui: &mut egui::Ui, selected: &mut WorkspaceTab, theme: Brand
                     egui::pos2(tab_rect.right() - 12.0, tab_rect.bottom()),
                 ),
                 egui::CornerRadius::same(2),
-                theme.copper,
+                theme.primary,
             );
         } else if response.hovered() {
             ui.painter().rect_filled(
                 tab_rect.shrink2(egui::vec2(4.0, 6.0)),
                 egui::CornerRadius::same(6),
-                theme.copper_soft,
+                theme.primary_soft,
             );
         }
         ui.painter().galley(

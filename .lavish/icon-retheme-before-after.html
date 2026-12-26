@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SyncPlus — runtime icons now match the blue-and-white chrome</title>
+<style>
+  :root {
+    --rail: #0F3A6B;        /* navy rail of the shipped desktop appearance */
+    --paper: #F4F8FC;       /* elevated-workspace paper white */
+    --blue: #1565C0;        /* blue primary token */
+    --steel: #1E4E8C;       /* steel-blue companion token */
+    --muted: #A9C4E0;      /* muted inbound arrow blue */
+    --ink: #17273D;
+    --ink-soft: #4A5B75;
+    --line: #D5E1EE;
+    --copper-was: #B0683A;  /* what the old mark looked like */
+    --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    line-height: 1.5;
+    min-width: 0;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 32px 24px 56px; min-width: 0; }
+
+  header.hero {
+    background: linear-gradient(135deg, var(--rail) 0%, #14477F 60%, var(--steel) 100%);
+    color: var(--paper);
+    border-radius: 14px;
+    padding: 26px 28px;
+    min-width: 0;
+  }
+  .hero h1 { margin: 0 0 8px; font-size: clamp(20px, 3vw, 28px); letter-spacing: -0.01em; overflow-wrap: break-word; }
+  .hero p { margin: 0; color: #D7E4F2; max-width: 70ch; }
+  .hero .kicker {
+    display: inline-block; font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--muted); border: 1px solid rgba(169,196,224,.4);
+    border-radius: 999px; padding: 3px 10px; margin-bottom: 12px;
+  }
+
+  h2 { font-size: 17px; margin: 34px 0 6px; }
+  h2 .num { font-family: var(--mono); color: var(--blue); margin-right: 8px; font-size: 13px; }
+  .sub { color: var(--ink-soft); margin: 0 0 14px; max-width: 75ch; }
+
+  /* --- before/after panels --- */
+  .ba-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; min-width: 0; }
+  @media (max-width: 760px) { .ba-grid { grid-template-columns: minmax(0, 1fr); } }
+  .panel { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+  .panel .tag {
+    display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px;
+    letter-spacing: 0.1em; text-transform: uppercase; border-radius: 999px; padding: 3px 10px; margin-bottom: 12px;
+  }
+  .tag.before { background: #F3E3D6; color: #7C4A26; border: 1px solid #E2C6AE; }
+  .tag.after { background: #DCEAF8; color: var(--rail); border: 1px solid #BDD6EE; }
+  .shotbox { position: relative; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: #EDF2F8; min-width: 0; }
+  .shotbox img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+  .ring { position: absolute; border: 2px dashed; border-radius: 10px; pointer-events: none; }
+  .ring.copper { border-color: var(--copper-was); left: 6%; top: 48%; width: 26%; height: 46%; }
+  .ring.navy { border-color: var(--rail); left: 5%; top: 6%; width: 26%; height: 48%; }
+  .ring-label {
+    position: absolute; font-family: var(--mono); font-size: 10px; padding: 1px 6px; border-radius: 4px;
+    white-space: nowrap;
+  }
+  .ring.copper + .ring-label { color: #7C4A26; background: #F3E3D6; left: 6%; top: calc(48% + 46% + 4px); }
+  .ring.navy + .ring-label { color: var(--paper); background: var(--rail); left: 5%; top: calc(6% + 48% + 4px); }
+  .panel figcaption, .caplist { margin: 12px 0 0; padding: 0; list-style: none; }
+  .caplist li { display: flex; gap: 9px; padding: 5px 0; border-top: 1px solid var(--line); min-width: 0; }
+  .caplist li:first-child { border-top: 0; }
+  .dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 3px; margin-top: 5px; }
+  .caplist code { font-family: var(--mono); font-size: 12px; background: #EEF3F9; border-radius: 4px; padding: 0 5px; overflow-wrap: break-word; }
+  .captext { min-width: 0; overflow-wrap: break-word; }
+
+  /* --- story cards --- */
+  .story { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; min-width: 0; }
+  @media (max-width: 900px) { .story { grid-template-columns: minmax(0, 1fr); } }
+  .card { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--rail); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+  .card h3 { margin: 0 0 6px; font-size: 14px; }
+  .card p { margin: 0; color: var(--ink-soft); font-size: 13.5px; }
+  .card code { font-family: var(--mono); font-size: 12px; background: #EEF3F9; border-radius: 4px; padding: 0 5px; }
+
+  /* --- verification strip --- */
+  .verify { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+  @media (max-width: 900px) { .verify { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .vchip { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+  .vchip .big { font-family: var(--mono); font-size: 18px; color: var(--rail); overflow-wrap: break-word; }
+  .vchip .lbl { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+
+  /* --- follow-ups --- */
+  .fu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; min-width: 0; }
+  @media (max-width: 760px) { .fu { grid-template-columns: minmax(0, 1fr); } }
+  .fu .card { border-left-color: var(--muted); }
+  .footnote { color: var(--ink-soft); font-size: 12.5px; margin-top: 26px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <span class="kicker">SyncPlus · brand &amp; runtime icons</span>
+    <h1>The title-bar icon stopped being copper — it now matches the blue-and-white chrome</h1>
+    <p><strong>What happened:</strong> during the desktop overhaul the app UI was repainted navy/blue, but the
+       window/tray/desktop icons were still rasterized from the old copper Brand Mark SVG — so the little mark in
+       the KDE title bar stayed copper while everything else went blue. We repainted the two runtime SVGs to the
+       chrome palette, regenerated all nine icon sizes, updated tests + docs, and verified the result live on your
+       display by pixel-sampling screenshots.</p>
+  </header>
+
+  <h2><span class="num">01</span> Before vs after — actual pixels from your screen (4× zoom)</h2>
+  <p class="sub">Both crops are the same region of your desktop: the title-bar band above the SyncPlus window,
+     magnified 4×. The dashed rings point at where the icon sits. Nothing else moved.</p>
+
+  <div class="ba-grid">
+    <figure class="panel" style="margin:0">
+      <span class="tag before">Before · copper survived here</span>
+      <div class="shotbox">
+        <img src="before-old-big.png" alt="Title-bar band before re-theme: small warm copper fragment near the top-left of the decoration">
+        <span class="ring copper"></span>
+        <span class="ring-label">copper fragment</span>
+      </div>
+      <ul class="caplist">
+        <li><span class="dot" style="background:#B0683A"></span><span class="captext">Warm copper-family pixels (<code>#C56B3A</code>-ish) sat in the title bar — the last visible trace of the old Brand Mark palette.</span></li>
+        <li><span class="dot" style="background:#0F3A6B"></span><span class="captext">Below it, the app's own chrome already started with its navy rail — proof the UI had been repainted but the icon hadn't.</span></li>
+      </ul>
+    </figure>
+
+    <figure class="panel" style="margin:0">
+      <span class="tag after">After · navy plate + blue arrows</span>
+      <div class="shotbox">
+        <img src="before-new-big.png" alt="Title-bar band after re-theme: rounded navy plate with light and muted-blue loop arrows">
+        <span class="ring navy"></span>
+        <span class="ring-label">navy mark</span>
+      </div>
+      <ul class="caplist">
+        <li><span class="dot" style="background:#0F3A6B"></span><span class="captext">Rounded square plate sampled at exactly <code>rgb(15, 58, 107)</code> = <code>#0F3A6B</code>, the navy-rail token of the shipped theme.</span></li>
+        <li><span class="dot" style="background:#F4F8FC"></span><span class="captext">Inside it: the outbound arrow in rail-light <code>#F4F8FC</code> and the inbound arrow in muted <code>#A9C4E0</code> — both legible at title-bar size.</span></li>
+        <li><span class="dot" style="background:#B0683A;outline:2px solid #fff"></span><span class="captext"><strong>Zero warm/copper pixels</strong> anywhere near the window frame after the change (the scan counted them before, none now).</span></li>
+      </ul>
+    </figure>
+  </div>
+
+  <h2><span class="num">02</span> What changed, in plain terms</h2>
+  <div class="story">
+    <div class="card">
+      <h3>Why copper survived</h3>
+      <p>The chrome tokens kept their old <em>names</em> (<code>copper</code>/<code>steel</code>) but were repainted
+         to blue values. The icons never got repainted because they rasterize from the copper Brand Mark SVG — so
+         every icon surface (window, tray, desktop entry) kept the old look.</p>
+    </div>
+    <div class="card">
+      <h3>What we repainted</h3>
+      <p><code>packaging/icons/syncplus.svg</code> → navy plate + light/muted arrows.<br>
+         <code>syncplus-light.svg</code> → paper plate + blue-primary/steel-blue arrows.<br>
+         All nine hicolor PNG sizes regenerated; symbolic mark untouched.</p>
+    </div>
+    <div class="card">
+      <h3>Where you'll see it</h3>
+      <p>KDE title-bar window icon, system-tray icon, and any future installed <code>.desktop</code> entry. The
+         public brand kit under <code>docs/brand/</code> deliberately stays copper/steel — docs now say exactly
+         that split.</p>
+    </div>
+  </div>
+
+  <h2><span class="num">03</span> Verification &amp; landing</h2>
+  <div class="verify">
+    <div class="vchip"><div class="big">125 / 125</div><div class="lbl">tests pass (<code>cargo test -p syncplus</code>) — pixel contracts follow the new palette, forbidden-hue + secret needles kept intact</div></div>
+    <div class="vchip"><div class="big">CI green</div><div class="lbl">PR #149 "Format, lint, and test" passed before merge</div></div>
+    <div class="vchip"><div class="big">#149 merged</div><div class="lbl">merge commit <code>99bc917</code>; branch deleted, refs converged to main-only</div></div>
+    <div class="vchip"><div class="big">live pixels</div><div class="lbl">screenshots of your X11 display: navy plate confirmed by exact RGB samples; copper count near frame = 0</div></div>
+  </div>
+
+  <h2><span class="num">04</span> Optional follow-ups (surfaced, not promised)</h2>
+  <div class="fu">
+    <div class="card">
+      <h3>Honest token names</h3>
+      <p><code>theme.rs</code> still has fields named <code>copper</code>/<code>steel</code> holding blue values.
+         Renaming them (<code>primary</code>/<code>companion</code>) with a brand-README note would remove the last
+         trace of the old naming — a small archaeology ticket whenever you want it.</p>
+    </div>
+    <div class="card">
+      <h3>Gate evidence bundle</h3>
+      <p>The Dec-25 release-gate evidence bundle was lost with its worktree teardown. It can be regenerated from a
+         main checkout once the VFAT mount is provisioned again — recipe lives in PLAN.md ("Quality and compliance
+         gates").</p>
+    </div>
+  </div>
+
+  <p class="footnote">Design source: this artifact uses SyncPlus's own chrome palette (navy rail #0F3A6B, paper
+     #F4F8FC, blue #1565C0 / steel-blue #1E4E8C) because it previews the product's brand content — not a generic
+     framework theme. Screenshots captured on the live X11 display; crops are identical regions at 4× zoom.</p>
+</div>
+</body>
+</html>

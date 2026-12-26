@@ -10,11 +10,11 @@ pub enum ChromeSurface {
     Help,
 }
 
-/// Selected chrome uses copper; unselected items share muted ink.
+/// Selected chrome uses primary; unselected items share muted ink.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChromeAccent {
     Muted,
-    Copper,
+    Primary,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -134,7 +134,7 @@ pub fn sidebar_items(current: ChromeSurface) -> Vec<SidebarItem> {
                 label,
                 selected,
                 accent: if selected {
-                    ChromeAccent::Copper
+                    ChromeAccent::Primary
                 } else {
                     ChromeAccent::Muted
                 },
@@ -232,7 +232,7 @@ mod tests {
     }
 
     #[test]
-    fn unselected_sidebar_items_share_muted_ink_and_selected_uses_copper() {
+    fn unselected_sidebar_items_share_muted_ink_and_selected_uses_primary() {
         let items = sidebar_items(ChromeSurface::Profiles);
         let labels: Vec<_> = items.iter().map(|item| item.label).collect();
         assert_eq!(
@@ -249,7 +249,7 @@ mod tests {
         for item in &items {
             if item.selected {
                 assert_eq!(item.surface, ChromeSurface::Profiles);
-                assert_eq!(item.accent, ChromeAccent::Copper);
+                assert_eq!(item.accent, ChromeAccent::Primary);
             } else {
                 assert_eq!(item.accent, ChromeAccent::Muted);
             }
@@ -266,7 +266,7 @@ mod tests {
             .expect("Settings");
         assert_eq!(settings.label, "Settings");
         assert!(settings.selected);
-        assert_eq!(settings.accent, ChromeAccent::Copper);
+        assert_eq!(settings.accent, ChromeAccent::Primary);
     }
 
     #[test]

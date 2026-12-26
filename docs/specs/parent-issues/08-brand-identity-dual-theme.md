@@ -2,7 +2,7 @@
 
 GitHub: [#117](https://github.com/darrenedward/SyncPlus/issues/117)
 
-> **Outcome note.** #117 shipped as one blue-and-white desktop appearance rather than dual copper/steel themes: chrome tokens live in `crates/syncplus/src/theme.rs` (navy rail `#0F3A6B`, white workspace, blue primary `#1565C0`, steel-blue companion `#1E4E8C`; the token slots kept their `copper`/`steel` names when values were recoloured in place). Runtime-facing icons follow that palette from `packaging/icons/`. The copper-and-steel identity below survives as the public Brand Kit under `docs/brand/` — GitHub/Facebook assets and rules — with both layers sharing the protected-loop arrow motif. See "Desktop appearance vs public kit" in the Brand Kit README for the full scope split.
+> **Outcome note.** #117 shipped as one blue-and-white desktop appearance rather than dual copper/steel themes: chrome tokens live in `crates/syncplus/src/theme.rs` (navy rail `#0F3A6B`, white workspace, blue primary `#1565C0`, steel-blue companion `#1E4E8C`; the token slots kept their `copper`/`steel` names when values were recoloured in place, then were renamed to `primary`/`companion` once the blue-and-white outcome settled). Runtime-facing icons follow that palette from `packaging/icons/`. The copper-and-steel identity below survives as the public Brand Kit under `docs/brand/` — GitHub/Facebook assets and rules — with both layers sharing the protected-loop arrow motif. See "Desktop appearance vs public kit" in the Brand Kit README for the full scope split.
 
 ## Problem Statement
 
