@@ -124,21 +124,34 @@ mod tests {
     fn mark_wordmark_lockup_and_monochrome_variants_are_derived_from_the_brand_mark() {
         let brand = brand_dir();
         let icons = repo_root().join("packaging/icons");
-        assert_eq!(
-            read_text(&brand.join("mark/syncplus.svg")),
-            read_text(&icons.join("syncplus.svg")),
-            "kit dark mark must match the packaged Brand Mark"
-        );
-        assert_eq!(
-            read_text(&brand.join("mark/syncplus-light.svg")),
-            read_text(&icons.join("syncplus-light.svg")),
-            "kit light mark must match the packaged light Brand Mark"
-        );
-        assert_eq!(
-            read_text(&brand.join("mark/syncplus-mono.svg")),
-            read_text(&icons.join("syncplus-symbolic.svg")),
-            "kit monochrome mark must match the packaged symbolic Brand Mark"
-        );
+        // The public kit keeps copper and steel on warm ink/paper while the
+        // runtime marks follow the blue-and-white desktop appearance, so the
+        // two layers are no longer byte-identical files. They must still derive
+        // from the same protected-loop arrow geometry.
+        const LOOP_ARROWS: [&str; 4] = [
+            "M18 27a16 16 0 0 1 27-8l4 4",
+            "m45 13 4 10-11 1",
+            "M46 37a16 16 0 0 1-27 8l-4-4",
+            "m19 51-4-10 11-1",
+        ];
+        for (kit_mark, runtime_icon) in [
+            ("mark/syncplus.svg", "syncplus.svg"),
+            ("mark/syncplus-light.svg", "syncplus-light.svg"),
+            ("mark/syncplus-mono.svg", "syncplus-symbolic.svg"),
+        ] {
+            let kit = read_text(&brand.join(kit_mark));
+            let runtime = read_text(&icons.join(runtime_icon));
+            for arrow in LOOP_ARROWS {
+                assert!(
+                    kit.contains(arrow),
+                    "{kit_mark} must include the loop arrow {arrow}"
+                );
+                assert!(
+                    runtime.contains(arrow),
+                    "{runtime_icon} must reuse the loop arrow {arrow} from the Brand Mark"
+                );
+            }
+        }
 
         let dark_lockup = read_text(&brand.join("lockup/lockup-dark.svg"));
         let light_lockup = read_text(&brand.join("lockup/lockup-light.svg"));

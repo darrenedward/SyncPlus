@@ -198,13 +198,13 @@ mod tests {
     #[test]
     fn brand_mark_pixels_are_converted_to_argb_for_the_tray() {
         let icon = rgba_to_argb_icon(&egui::IconData {
-            rgba: vec![0xE0, 0x8A, 0x3C, 0xFF],
+            rgba: vec![0x15, 0x65, 0xC0, 0xFF],
             width: 1,
             height: 1,
         });
         assert_eq!(icon.width, 1);
         assert_eq!(icon.height, 1);
-        assert_eq!(icon.data, vec![0xFF, 0xE0, 0x8A, 0x3C]);
+        assert_eq!(icon.data, vec![0xFF, 0x15, 0x65, 0xC0]);
     }
 
     #[test]

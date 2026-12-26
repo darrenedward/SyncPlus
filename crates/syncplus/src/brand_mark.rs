@@ -55,46 +55,46 @@ mod tests {
     }
 
     #[test]
-    fn dark_brand_mark_is_copper_outbound_and_steel_inbound_on_a_rounded_square() {
+    fn dark_brand_mark_is_light_arrows_on_the_navy_rail_plate() {
         let svg = read_icon("syncplus.svg");
         assert!(
             svg.contains("rx=\"14\""),
             "dark Brand Mark must be a rounded square"
         );
         assert!(
-            svg.contains("#141210"),
-            "dark Brand Mark must sit on warm ink"
+            svg.contains("#0F3A6B"),
+            "dark Brand Mark must sit on the navy-rail plate of the desktop appearance"
         );
         assert!(
-            svg.contains("d=\"M18 27a16 16 0 0 1 27-8l4 4\" fill=\"none\" stroke=\"#E08A3C\""),
-            "dark Brand Mark must stroke the outbound arrow in copper"
+            svg.contains("d=\"M18 27a16 16 0 0 1 27-8l4 4\" fill=\"none\" stroke=\"#F4F8FC\""),
+            "dark Brand Mark must stroke the outbound arrow in rail-light ink"
         );
         assert!(
-            svg.contains("d=\"M46 37a16 16 0 0 1-27 8l-4-4\" fill=\"none\" stroke=\"#8AA0B8\""),
-            "dark Brand Mark must stroke the inbound arrow in steel"
+            svg.contains("d=\"M46 37a16 16 0 0 1-27 8l-4-4\" fill=\"none\" stroke=\"#A9C4E0\""),
+            "dark Brand Mark must stroke the inbound arrow in muted rail blue"
         );
         assert_no_forbidden_hues("dark Brand Mark", &svg);
         assert_no_secrets("dark Brand Mark", &svg);
     }
 
     #[test]
-    fn light_brand_mark_remains_legible_on_warm_paper() {
+    fn light_brand_mark_stays_legible_on_the_elevated_workspace_plate() {
         let svg = read_icon("syncplus-light.svg");
         assert!(
             svg.contains("rx=\"14\""),
             "light Brand Mark must be a rounded square"
         );
         assert!(
-            svg.contains("#F7F0E4"),
-            "light Brand Mark must sit on warm paper"
+            svg.contains("#F4F8FC"),
+            "light Brand Mark must sit on the elevated-workspace plate"
         );
         assert!(
-            svg.contains("d=\"M18 27a16 16 0 0 1 27-8l4 4\" fill=\"none\" stroke=\"#B65E1C\""),
-            "light Brand Mark must stroke the outbound arrow in copper"
+            svg.contains("d=\"M18 27a16 16 0 0 1 27-8l4 4\" fill=\"none\" stroke=\"#1565C0\""),
+            "light Brand Mark must stroke the outbound arrow in blue primary"
         );
         assert!(
-            svg.contains("d=\"M46 37a16 16 0 0 1-27 8l-4-4\" fill=\"none\" stroke=\"#3E5874\""),
-            "light Brand Mark must stroke the inbound arrow in steel"
+            svg.contains("d=\"M46 37a16 16 0 0 1-27 8l-4-4\" fill=\"none\" stroke=\"#1E4E8C\""),
+            "light Brand Mark must stroke the inbound arrow in steel-blue companion"
         );
         assert_no_forbidden_hues("light Brand Mark", &svg);
         assert_no_secrets("light Brand Mark", &svg);
@@ -143,21 +143,21 @@ mod tests {
     }
 
     #[test]
-    fn packaged_256_brand_mark_contains_copper_and_steel_not_forbidden_hues() {
+    fn packaged_256_brand_mark_contains_rail_navy_and_light_arrows_not_forbidden_hues() {
         let path = packaging_icons_dir().join("hicolor/256x256/apps/syncplus.png");
         let bytes = std::fs::read(&path).unwrap();
         let icon = eframe::icon_data::from_png_bytes(&bytes).unwrap();
         assert!(
-            opaque_pixels_near(&icon.rgba, [20, 18, 16], 12),
-            "256 Brand Mark must include the warm-ink plate"
+            opaque_pixels_near(&icon.rgba, [15, 58, 107], 12),
+            "256 Brand Mark must include the navy-rail plate"
         );
         assert!(
-            opaque_pixels_near(&icon.rgba, [224, 138, 60], 28),
-            "256 Brand Mark must include copper outbound pixels"
+            opaque_pixels_near(&icon.rgba, [244, 248, 252], 28),
+            "256 Brand Mark must include rail-light outbound pixels"
         );
         assert!(
-            opaque_pixels_near(&icon.rgba, [138, 160, 184], 28),
-            "256 Brand Mark must include steel inbound pixels"
+            opaque_pixels_near(&icon.rgba, [169, 196, 224], 28),
+            "256 Brand Mark must include muted-blue inbound pixels"
         );
         assert!(
             !opaque_pixels_near(&icon.rgba, [255, 0, 153], 20),
@@ -183,12 +183,16 @@ mod tests {
         assert_eq!(icon.height, 256);
         assert_eq!(icon.rgba, from_package.rgba);
         assert!(
-            opaque_pixels_near(&icon.rgba, [224, 138, 60], 28),
-            "window icon must show copper outbound"
+            opaque_pixels_near(&icon.rgba, [15, 58, 107], 12),
+            "window icon must show the navy-rail plate"
         );
         assert!(
-            opaque_pixels_near(&icon.rgba, [138, 160, 184], 28),
-            "window icon must show steel inbound"
+            opaque_pixels_near(&icon.rgba, [244, 248, 252], 28),
+            "window icon must show rail-light outbound"
+        );
+        assert!(
+            opaque_pixels_near(&icon.rgba, [169, 196, 224], 28),
+            "window icon must show muted-blue inbound"
         );
     }
 }
