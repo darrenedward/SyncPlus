@@ -16,12 +16,12 @@ pub struct BrandTheme {
     pub muted: egui::Color32,
     pub border: egui::Color32,
     pub border_subtle: egui::Color32,
-    pub copper: egui::Color32,
-    pub on_copper: egui::Color32,
-    pub copper_soft: egui::Color32,
-    pub steel: egui::Color32,
-    pub on_steel: egui::Color32,
-    pub steel_soft: egui::Color32,
+    pub primary: egui::Color32,
+    pub on_primary: egui::Color32,
+    pub primary_soft: egui::Color32,
+    pub companion: egui::Color32,
+    pub on_companion: egui::Color32,
+    pub companion_soft: egui::Color32,
     pub danger: egui::Color32,
     pub on_danger: egui::Color32,
     pub danger_soft: egui::Color32,
@@ -77,8 +77,9 @@ pub fn add_singleline(ui: &mut egui::Ui, text: &mut String, width: f32) -> egui:
 }
 
 impl BrandTheme {
-    /// Navy rail, white workspace, blue primary. Token names `copper` and
-    /// `steel` remain the primary and companion accents.
+    /// Navy rail, white workspace, one blue-and-white appearance. The accent
+    /// pair is named for their roles: `primary` carries selected/forward
+    /// emphasis, `companion` backs Peer B and secondary strokes.
     pub const fn desktop() -> Self {
         Self {
             canvas: rgb(0x0F, 0x3A, 0x6B),
@@ -91,12 +92,12 @@ impl BrandTheme {
             muted: rgb(0x4E, 0x62, 0x78),
             border: rgb(0xC5, 0xD4, 0xE4),
             border_subtle: rgb(0xE2, 0xEA, 0xF2),
-            copper: rgb(0x15, 0x65, 0xC0),
-            on_copper: rgb(0xFF, 0xFF, 0xFF),
-            copper_soft: rgb(0xE3, 0xF0, 0xFC),
-            steel: rgb(0x1E, 0x4E, 0x8C),
-            on_steel: rgb(0xFF, 0xFF, 0xFF),
-            steel_soft: rgb(0xD6, 0xE6, 0xF8),
+            primary: rgb(0x15, 0x65, 0xC0),
+            on_primary: rgb(0xFF, 0xFF, 0xFF),
+            primary_soft: rgb(0xE3, 0xF0, 0xFC),
+            companion: rgb(0x1E, 0x4E, 0x8C),
+            on_companion: rgb(0xFF, 0xFF, 0xFF),
+            companion_soft: rgb(0xD6, 0xE6, 0xF8),
             danger: rgb(0xC6, 0x28, 0x28),
             on_danger: rgb(0xFF, 0xFF, 0xFF),
             danger_soft: rgb(0xFC, 0xE8, 0xE8),
@@ -140,12 +141,12 @@ impl BrandTheme {
             ("muted", self.muted),
             ("border", self.border),
             ("border_subtle", self.border_subtle),
-            ("copper", self.copper),
-            ("on_copper", self.on_copper),
-            ("copper_soft", self.copper_soft),
-            ("steel", self.steel),
-            ("on_steel", self.on_steel),
-            ("steel_soft", self.steel_soft),
+            ("primary", self.primary),
+            ("on_primary", self.on_primary),
+            ("primary_soft", self.primary_soft),
+            ("companion", self.companion),
+            ("on_companion", self.on_companion),
+            ("companion_soft", self.companion_soft),
             ("danger", self.danger),
             ("on_danger", self.on_danger),
             ("danger_soft", self.danger_soft),
@@ -166,9 +167,9 @@ impl BrandTheme {
         style.visuals.button_frame = true;
         style.visuals.override_text_color = Some(self.text);
         style.visuals.weak_text_color = Some(self.muted);
-        style.visuals.selection.bg_fill = self.copper_soft;
-        style.visuals.selection.stroke = egui::Stroke::new(1.0, self.copper);
-        style.visuals.hyperlink_color = self.steel;
+        style.visuals.selection.bg_fill = self.primary_soft;
+        style.visuals.selection.stroke = egui::Stroke::new(1.0, self.primary);
+        style.visuals.hyperlink_color = self.companion;
         style.visuals.warn_fg_color = self.warning;
         style.visuals.error_fg_color = self.danger;
         style.visuals.faint_bg_color = self.elevated;
@@ -183,15 +184,15 @@ impl BrandTheme {
         style.visuals.widgets.inactive.bg_fill = self.elevated;
         style.visuals.widgets.inactive.weak_bg_fill = self.elevated;
         style.visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, self.border);
-        style.visuals.widgets.hovered.bg_fill = self.copper_soft;
-        style.visuals.widgets.hovered.weak_bg_fill = self.copper_soft;
-        style.visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, self.copper);
-        style.visuals.widgets.active.bg_fill = self.copper_soft;
-        style.visuals.widgets.active.weak_bg_fill = self.copper_soft;
-        style.visuals.widgets.active.bg_stroke = egui::Stroke::new(1.0, self.copper);
-        style.visuals.widgets.open.bg_fill = self.copper_soft;
-        style.visuals.widgets.open.weak_bg_fill = self.copper_soft;
-        style.visuals.widgets.open.bg_stroke = egui::Stroke::new(1.0, self.copper);
+        style.visuals.widgets.hovered.bg_fill = self.primary_soft;
+        style.visuals.widgets.hovered.weak_bg_fill = self.primary_soft;
+        style.visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, self.primary);
+        style.visuals.widgets.active.bg_fill = self.primary_soft;
+        style.visuals.widgets.active.weak_bg_fill = self.primary_soft;
+        style.visuals.widgets.active.bg_stroke = egui::Stroke::new(1.0, self.primary);
+        style.visuals.widgets.open.bg_fill = self.primary_soft;
+        style.visuals.widgets.open.weak_bg_fill = self.primary_soft;
+        style.visuals.widgets.open.bg_stroke = egui::Stroke::new(1.0, self.primary);
         style.visuals.widgets.noninteractive.corner_radius = egui::CornerRadius::same(8);
         style.visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(8);
         style.visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(8);
@@ -232,8 +233,8 @@ mod tests {
         assert_eq!(theme.canvas, rgb(0x0F, 0x3A, 0x6B));
         assert_eq!(theme.surface, rgb(0xFF, 0xFF, 0xFF));
         assert_eq!(theme.field, rgb(0xFF, 0xFF, 0xFF));
-        assert_eq!(theme.copper, rgb(0x15, 0x65, 0xC0));
-        assert_eq!(theme.steel, rgb(0x1E, 0x4E, 0x8C));
+        assert_eq!(theme.primary, rgb(0x15, 0x65, 0xC0));
+        assert_eq!(theme.companion, rgb(0x1E, 0x4E, 0x8C));
         assert_eq!(BrandTheme::dark(), theme);
         assert_eq!(BrandTheme::light(), theme);
         assert_eq!(BrandTheme::for_dark_mode(true), theme);
@@ -257,12 +258,12 @@ mod tests {
             "text",
             "muted",
             "border",
-            "copper",
-            "on_copper",
-            "copper_soft",
-            "steel",
-            "on_steel",
-            "steel_soft",
+            "primary",
+            "on_primary",
+            "primary_soft",
+            "companion",
+            "on_companion",
+            "companion_soft",
             "danger",
             "on_danger",
             "danger_soft",
@@ -283,9 +284,9 @@ mod tests {
     }
 
     #[test]
-    fn copper_steel_danger_and_warning_are_distinct() {
+    fn primary_companion_danger_and_warning_are_distinct() {
         let theme = BrandTheme::desktop();
-        let accents = [theme.copper, theme.steel, theme.danger, theme.warning];
+        let accents = [theme.primary, theme.companion, theme.danger, theme.warning];
         for (index, color) in accents.iter().enumerate() {
             for other in accents.iter().skip(index + 1) {
                 assert_ne!(
@@ -314,7 +315,7 @@ mod tests {
         for (label, foreground, background) in [
             ("body on surface", theme.text, theme.surface),
             ("muted on surface", theme.muted, theme.surface),
-            ("on-accent on copper", theme.on_copper, theme.copper),
+            ("on-accent on primary", theme.on_primary, theme.primary),
             ("danger-on-soft", theme.on_danger_soft, theme.danger_soft),
             ("success-on-soft", theme.on_success_soft, theme.success_soft),
             ("on-canvas on rail", theme.on_canvas, theme.canvas),
@@ -342,12 +343,12 @@ mod tests {
         assert_eq!(style.visuals.panel_fill, theme.surface);
         assert_eq!(style.visuals.window_fill, theme.surface);
         assert_eq!(style.visuals.extreme_bg_color, theme.field);
-        assert_eq!(style.visuals.selection.bg_fill, theme.copper_soft);
-        assert_eq!(style.visuals.selection.stroke.color, theme.copper);
-        assert_eq!(style.visuals.hyperlink_color, theme.steel);
+        assert_eq!(style.visuals.selection.bg_fill, theme.primary_soft);
+        assert_eq!(style.visuals.selection.stroke.color, theme.primary);
+        assert_eq!(style.visuals.hyperlink_color, theme.companion);
         assert_eq!(style.visuals.warn_fg_color, theme.warning);
         assert_eq!(style.visuals.error_fg_color, theme.danger);
-        assert_eq!(style.visuals.widgets.hovered.bg_stroke.color, theme.copper);
+        assert_eq!(style.visuals.widgets.hovered.bg_stroke.color, theme.primary);
         assert_eq!(style.spacing.interact_size.y, FIELD_HEIGHT);
     }
 

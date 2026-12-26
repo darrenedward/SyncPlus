@@ -3730,7 +3730,7 @@ impl SyncPlusApp {
                 ChromeSurface::Help => SidebarIcon::Help,
             };
             let icon_color = match item.accent {
-                ChromeAccent::Copper => palette.on_copper,
+                ChromeAccent::Primary => palette.on_primary,
                 ChromeAccent::Muted => palette.on_canvas_muted,
             };
             let label = item.label.to_owned();
@@ -3836,7 +3836,7 @@ impl SyncPlusApp {
                                     ))
                                     .small()
                                     .strong()
-                                    .color(palette.copper),
+                                    .color(palette.primary),
                                 );
                                 ui.label(
                                     egui::RichText::new(
@@ -3856,9 +3856,9 @@ impl SyncPlusApp {
                                                 status_dot(
                                                     ui,
                                                     if selected {
-                                                        palette.copper
+                                                        palette.primary
                                                     } else {
-                                                        palette.steel
+                                                        palette.companion
                                                     },
                                                 );
                                                 ui.label(
@@ -3882,7 +3882,7 @@ impl SyncPlusApp {
                                                         egui::RichText::new("SOURCE")
                                                             .small()
                                                             .strong()
-                                                            .color(palette.copper),
+                                                            .color(palette.primary),
                                                     );
                                                     ui.label(egui::RichText::new(source).monospace());
                                                 });
@@ -3891,7 +3891,7 @@ impl SyncPlusApp {
                                                         egui::RichText::new("DESTINATION")
                                                             .small()
                                                             .strong()
-                                                            .color(palette.steel),
+                                                            .color(palette.companion),
                                                     );
                                                     ui.label(
                                                         egui::RichText::new(destination).monospace(),
@@ -3922,7 +3922,7 @@ impl SyncPlusApp {
                             .inner_margin(egui::Margin::symmetric(16, 13))
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
-                                    status_dot(ui, palette.copper);
+                                    status_dot(ui, palette.primary);
                                     ui.label(egui::RichText::new("Safe by default").strong());
                                     ui.label(
                                         egui::RichText::new(
@@ -4005,14 +4005,14 @@ impl SyncPlusApp {
                                                         }),
                                                 )
                                                 .fill(if selected {
-                                                    palette.copper_soft
+                                                    palette.primary_soft
                                                 } else {
                                                     palette.elevated
                                                 })
                                                 .stroke(egui::Stroke::new(
                                                     1.0,
                                                     if selected {
-                                                        palette.copper
+                                                        palette.primary
                                                     } else {
                                                         palette.border_subtle
                                                     },
@@ -4080,12 +4080,12 @@ impl SyncPlusApp {
                                 (
                                     "Fresh Analysis before every run",
                                     "The current filesystem state is reviewed before a plan can be confirmed.",
-                                    palette.copper,
+                                    palette.primary,
                                 ),
                                 (
                                     "Explicit confirmation before mutation",
                                     "No copy, overwrite, or removal begins from navigation or a stale plan.",
-                                    palette.steel,
+                                    palette.companion,
                                 ),
                                 (
                                     "Preserve data when verification is uncertain",
@@ -4142,42 +4142,42 @@ impl SyncPlusApp {
                 egui::pos2(left, upper),
                 egui::pos2(right - size * 0.045, upper),
             ],
-            egui::Stroke::new(stroke, palette.copper),
+            egui::Stroke::new(stroke, palette.primary),
         );
         painter.line_segment(
             [
                 egui::pos2(right - size * 0.045, upper),
                 egui::pos2(right - size * 0.155, upper - size * 0.09),
             ],
-            egui::Stroke::new(stroke, palette.copper),
+            egui::Stroke::new(stroke, palette.primary),
         );
         painter.line_segment(
             [
                 egui::pos2(right - size * 0.045, upper),
                 egui::pos2(right - size * 0.155, upper + size * 0.09),
             ],
-            egui::Stroke::new(stroke, palette.copper),
+            egui::Stroke::new(stroke, palette.primary),
         );
         painter.line_segment(
             [
                 egui::pos2(right, lower),
                 egui::pos2(left + size * 0.045, lower),
             ],
-            egui::Stroke::new(stroke, palette.steel),
+            egui::Stroke::new(stroke, palette.companion),
         );
         painter.line_segment(
             [
                 egui::pos2(left + size * 0.045, lower),
                 egui::pos2(left + size * 0.155, lower - size * 0.09),
             ],
-            egui::Stroke::new(stroke, palette.steel),
+            egui::Stroke::new(stroke, palette.companion),
         );
         painter.line_segment(
             [
                 egui::pos2(left + size * 0.045, lower),
                 egui::pos2(left + size * 0.155, lower + size * 0.09),
             ],
-            egui::Stroke::new(stroke, palette.steel),
+            egui::Stroke::new(stroke, palette.companion),
         );
     }
 
@@ -4340,20 +4340,20 @@ impl SyncPlusApp {
                 let completed = step.number() < current.number();
                 let selected = step == current;
                 let color = if selected || completed {
-                    palette.copper
+                    palette.primary
                 } else {
                     palette.muted
                 };
                 egui::Frame::new()
                     .fill(if selected || completed {
-                        palette.copper_soft
+                        palette.primary_soft
                     } else {
                         palette.elevated
                     })
                     .stroke(egui::Stroke::new(
                         1.0,
                         if selected || completed {
-                            palette.copper
+                            palette.primary
                         } else {
                             palette.border
                         },
@@ -4364,7 +4364,7 @@ impl SyncPlusApp {
                         ui.horizontal(|ui| {
                             egui::Frame::new()
                                 .fill(if selected || completed {
-                                    palette.copper
+                                    palette.primary
                                 } else {
                                     palette.field
                                 })
@@ -4376,7 +4376,7 @@ impl SyncPlusApp {
                                         egui::RichText::new(step.number().to_string())
                                             .strong()
                                             .color(if selected || completed {
-                                                palette.on_copper
+                                                palette.on_primary
                                             } else {
                                                 palette.text
                                             }),
@@ -4519,7 +4519,7 @@ impl SyncPlusApp {
                                 }
                                 inset_frame(ui).show(ui, |ui| {
                                     ui.horizontal(|ui| {
-                                        status_dot(ui, palette.steel);
+                                        status_dot(ui, palette.companion);
                                         ui.label(egui::RichText::new("Next").strong());
                                     });
                                     ui.label(egui::RichText::new("When the source folder is selected, continue to choose the destination folder.").color(palette.muted));
@@ -4576,7 +4576,7 @@ impl SyncPlusApp {
                                     columns[1].vertical(|ui| {
                                         inset_frame(ui).show(ui, |ui| {
                                             ui.horizontal(|ui| {
-                                                status_dot(ui, palette.copper);
+                                                status_dot(ui, palette.primary);
                                                 ui.label(egui::RichText::new("What happens next").strong());
                                             });
                                             ui.add_space(8.0);
@@ -4592,7 +4592,7 @@ impl SyncPlusApp {
                             full_width_inset_frame(ui, |ui| {
                                 let one_way = self.form.mode == SyncMode::OneWay;
                                 ui.horizontal_wrapped(|ui| {
-                                    status_dot(ui, if one_way { palette.copper } else { palette.warning });
+                                    status_dot(ui, if one_way { palette.primary } else { palette.warning });
                                     ui.label(egui::RichText::new(if one_way {
                                         "Simple default:"
                                     } else {
@@ -4605,7 +4605,7 @@ impl SyncPlusApp {
                                 });
                                 ui.add_space(2.0);
                                 ui.horizontal_wrapped(|ui| {
-                                    status_dot(ui, palette.copper);
+                                    status_dot(ui, palette.primary);
                                     ui.label(egui::RichText::new("No changes yet:").strong());
                                     ui.label(egui::RichText::new("SyncPlus will first run Fresh Analysis and a precheck. You confirm the exact reviewed work immediately before mutation.").color(palette.muted));
                                 });
@@ -5422,7 +5422,7 @@ impl SyncPlusApp {
             let clock = workspace::format_clock(seconds);
             egui::Frame::new()
                 .fill(palette.surface)
-                .stroke(egui::Stroke::new(1.0, palette.copper))
+                .stroke(egui::Stroke::new(1.0, palette.primary))
                 .corner_radius(egui::CornerRadius::same(8))
                 .inner_margin(egui::Margin::symmetric(12, 6))
                 .show(ui, |ui| {
@@ -5430,7 +5430,7 @@ impl SyncPlusApp {
                         ui.label(
                             egui::RichText::new(active.kind.heading())
                                 .strong()
-                                .color(palette.copper),
+                                .color(palette.primary),
                         );
                         ui.label(egui::RichText::new("·").color(palette.muted));
                         ui.label(egui::RichText::new(&active.profile_name).small());
@@ -5488,7 +5488,7 @@ impl SyncPlusApp {
         });
         egui::Frame::new()
             .fill(palette.surface)
-            .stroke(egui::Stroke::new(1.0, palette.copper))
+            .stroke(egui::Stroke::new(1.0, palette.primary))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(egui::Margin::symmetric(12, 6))
             .show(ui, |ui| {
@@ -5496,7 +5496,7 @@ impl SyncPlusApp {
                     ui.label(
                         egui::RichText::new("Sync Run active")
                             .strong()
-                            .color(palette.copper),
+                            .color(palette.primary),
                     );
                     if let Some(item) = current {
                         ui.separator();
@@ -6315,8 +6315,8 @@ fn draw_conflict_review(
 fn draw_conflict_evidence(ui: &mut egui::Ui, evidence: &syncplus_core::ConflictEvidence) {
     let palette = ui_palette(ui);
     let (fill, stroke) = match evidence.side() {
-        syncplus_core::PeerSide::PeerA => (palette.copper_soft, palette.copper),
-        syncplus_core::PeerSide::PeerB => (palette.steel_soft, palette.steel),
+        syncplus_core::PeerSide::PeerA => (palette.primary_soft, palette.primary),
+        syncplus_core::PeerSide::PeerB => (palette.companion_soft, palette.companion),
     };
     egui::Frame::new()
         .fill(fill)
@@ -7155,11 +7155,11 @@ fn draw_transfer_browser(
         ui.spacing_mut().scroll.floating = false;
         ui.spacing_mut().scroll.foreground_color = false;
         ui.visuals_mut().extreme_bg_color = palette.border_subtle;
-        ui.visuals_mut().widgets.inactive.bg_fill = palette.steel;
+        ui.visuals_mut().widgets.inactive.bg_fill = palette.companion;
         ui.visuals_mut().widgets.inactive.corner_radius = egui::CornerRadius::same(3);
-        ui.visuals_mut().widgets.hovered.bg_fill = palette.copper;
+        ui.visuals_mut().widgets.hovered.bg_fill = palette.primary;
         ui.visuals_mut().widgets.hovered.corner_radius = egui::CornerRadius::same(3);
-        ui.visuals_mut().widgets.active.bg_fill = palette.copper;
+        ui.visuals_mut().widgets.active.bg_fill = palette.primary;
         ui.visuals_mut().widgets.active.corner_radius = egui::CornerRadius::same(3);
         egui::ScrollArea::vertical()
             .id_salt("review-transfer-browser")
@@ -8114,7 +8114,7 @@ impl SyncPlusApp {
                             ui.add_space(14.0);
                             inset_frame(ui).show(ui, |ui| {
                                 ui.horizontal_wrapped(|ui| {
-                                    status_dot(ui, ui_palette(ui).copper);
+                                    status_dot(ui, ui_palette(ui).primary);
                                     ui.label(egui::RichText::new("Safety promise").strong());
                                     ui.label(egui::RichText::new(
                                         "Every guide explains the next safe action. Help informs decisions; it never bypasses a safety gate.",
@@ -8178,7 +8178,7 @@ fn draw_run_report_header(ui: &mut egui::Ui, report: &RunReport, expanded: bool)
         rect,
         egui::CornerRadius::same(8),
         if expanded {
-            palette.copper_soft
+            palette.primary_soft
         } else {
             palette.field
         },
@@ -8189,7 +8189,7 @@ fn draw_run_report_header(ui: &mut egui::Ui, report: &RunReport, expanded: bool)
         egui::Stroke::new(
             1.0,
             if expanded {
-                palette.copper
+                palette.primary
             } else {
                 palette.border_subtle
             },
@@ -8331,7 +8331,7 @@ fn draw_run_report_detail(
         egui::RichText::new("SELECTED REPORT")
             .size(TypeRole::Eyebrow.size())
             .strong()
-            .color(palette.copper),
+            .color(palette.primary),
     );
     ui.horizontal(|ui| {
         ui.label(
@@ -8699,12 +8699,12 @@ fn primary_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
 fn primary_button_enabled(ui: &mut egui::Ui, label: &str, enabled: bool) -> egui::Response {
     let palette = ui_palette(ui);
     let fill = if enabled {
-        palette.copper
+        palette.primary
     } else {
         palette.elevated
     };
     let text_color = if enabled {
-        palette.on_copper
+        palette.on_primary
     } else {
         palette.muted
     };
@@ -8715,7 +8715,7 @@ fn primary_button_enabled(ui: &mut egui::Ui, label: &str, enabled: bool) -> egui
             .stroke(egui::Stroke::new(
                 1.0,
                 if enabled {
-                    palette.copper
+                    palette.primary
                 } else {
                     palette.border_subtle
                 },
@@ -8723,7 +8723,7 @@ fn primary_button_enabled(ui: &mut egui::Ui, label: &str, enabled: bool) -> egui
             .corner_radius(egui::CornerRadius::same(8))
             .min_size(egui::vec2(0.0, 40.0)),
     );
-    paint_focus_ring(ui, &response, palette.on_copper);
+    paint_focus_ring(ui, &response, palette.on_primary);
     response
 }
 
@@ -8763,20 +8763,20 @@ fn sidebar_nav_button(
     let response = ui.add(
         egui::Button::new(
             egui::RichText::new(format!("        {label}")).color(if selected {
-                palette.on_copper
+                palette.on_primary
             } else {
                 palette.on_canvas_muted
             }),
         )
         .fill(if selected {
-            palette.copper
+            palette.primary
         } else {
             egui::Color32::TRANSPARENT
         })
         .stroke(egui::Stroke::new(
             1.0,
             if selected {
-                palette.copper
+                palette.primary
             } else {
                 egui::Color32::TRANSPARENT
             },
@@ -8980,7 +8980,7 @@ fn draw_endpoint_pair(ui: &mut egui::Ui, source: &str, destination: &str) {
             .inner_margin(egui::Margin::symmetric(14, 12))
             .show(&mut columns[0], |ui| {
                 ui.horizontal(|ui| {
-                    status_dot(ui, palette.copper);
+                    status_dot(ui, palette.primary);
                     ui.label(egui::RichText::new("Source folder").strong());
                 });
                 ui.label(egui::RichText::new(source).monospace());
@@ -8992,7 +8992,7 @@ fn draw_endpoint_pair(ui: &mut egui::Ui, source: &str, destination: &str) {
             .inner_margin(egui::Margin::symmetric(14, 12))
             .show(&mut columns[1], |ui| {
                 ui.horizontal(|ui| {
-                    status_dot(ui, palette.steel);
+                    status_dot(ui, palette.companion);
                     ui.label(egui::RichText::new("Destination folder").strong());
                 });
                 ui.label(egui::RichText::new(destination).monospace());
@@ -9006,7 +9006,7 @@ fn paint_focus_ring(ui: &egui::Ui, response: &egui::Response, _inner_color: egui
         ui.painter().rect_stroke(
             response.rect.expand(2.0),
             egui::CornerRadius::same(10),
-            egui::Stroke::new(2.0, palette.copper),
+            egui::Stroke::new(2.0, palette.primary),
             egui::StrokeKind::Outside,
         );
     }
@@ -9083,7 +9083,7 @@ fn option_toggle(
     } else if *value {
         (on_color, on_color, palette.on_success)
     } else {
-        (palette.elevated, palette.steel, palette.steel)
+        (palette.elevated, palette.companion, palette.companion)
     };
     ui.painter()
         .rect_filled(track, egui::CornerRadius::same(12), track_fill);
@@ -9122,7 +9122,7 @@ fn option_toggle(
         ui.painter().rect_stroke(
             track.expand(3.0),
             egui::CornerRadius::same(15),
-            egui::Stroke::new(2.0, palette.copper),
+            egui::Stroke::new(2.0, palette.primary),
             egui::StrokeKind::Outside,
         );
     }
@@ -9141,14 +9141,14 @@ fn option_control_style(ui: &mut egui::Ui) {
     let widgets = &mut ui.style_mut().visuals.widgets;
     widgets.noninteractive.bg_stroke = egui::Stroke::new(1.25, palette.border);
     widgets.noninteractive.fg_stroke = egui::Stroke::new(1.25, palette.muted);
-    widgets.inactive.bg_stroke = egui::Stroke::new(1.5, palette.steel);
-    widgets.inactive.fg_stroke = egui::Stroke::new(1.5, palette.copper);
-    widgets.hovered.bg_stroke = egui::Stroke::new(1.5, palette.copper);
-    widgets.hovered.fg_stroke = egui::Stroke::new(1.75, palette.copper);
-    widgets.active.bg_stroke = egui::Stroke::new(1.5, palette.copper);
-    widgets.active.fg_stroke = egui::Stroke::new(2.0, palette.copper);
-    widgets.open.bg_stroke = egui::Stroke::new(1.5, palette.copper);
-    widgets.open.fg_stroke = egui::Stroke::new(1.75, palette.copper);
+    widgets.inactive.bg_stroke = egui::Stroke::new(1.5, palette.companion);
+    widgets.inactive.fg_stroke = egui::Stroke::new(1.5, palette.primary);
+    widgets.hovered.bg_stroke = egui::Stroke::new(1.5, palette.primary);
+    widgets.hovered.fg_stroke = egui::Stroke::new(1.75, palette.primary);
+    widgets.active.bg_stroke = egui::Stroke::new(1.5, palette.primary);
+    widgets.active.fg_stroke = egui::Stroke::new(2.0, palette.primary);
+    widgets.open.bg_stroke = egui::Stroke::new(1.5, palette.primary);
+    widgets.open.fg_stroke = egui::Stroke::new(1.75, palette.primary);
 }
 
 fn options_section_frame(ui: &egui::Ui) -> egui::Frame {
@@ -9171,7 +9171,7 @@ fn options_section_heading(ui: &mut egui::Ui, title: &str) {
     let galley = ui.painter().layout_no_wrap(
         title.to_owned(),
         egui::FontId::proportional(15.0),
-        palette.steel,
+        palette.companion,
     );
     let title_half_width = galley.size().x / 2.0;
     let line_gap = 10.0;
@@ -9194,7 +9194,7 @@ fn options_section_heading(ui: &mut egui::Ui, title: &str) {
             center.y - galley.size().y / 2.0,
         ),
         galley,
-        palette.steel,
+        palette.companion,
     );
 }
 
@@ -9222,7 +9222,7 @@ fn section_intro(ui: &mut egui::Ui, eyebrow: &str, title: &str, description: &st
         egui::RichText::new(eyebrow.to_uppercase())
             .size(TypeRole::Eyebrow.size())
             .strong()
-            .color(palette.copper),
+            .color(palette.primary),
     );
     ui.label(
         egui::RichText::new(title)
@@ -9266,7 +9266,7 @@ fn info_badge(ui: &mut egui::Ui, label: &str) {
     let palette = ui_palette(ui);
     egui::Frame::new()
         .fill(palette.elevated)
-        .stroke(egui::Stroke::new(1.0, palette.steel))
+        .stroke(egui::Stroke::new(1.0, palette.companion))
         .corner_radius(egui::CornerRadius::same(7))
         .inner_margin(egui::Margin::symmetric(9, 5))
         .show(ui, |ui| {
@@ -9274,7 +9274,7 @@ fn info_badge(ui: &mut egui::Ui, label: &str) {
                 egui::RichText::new(label)
                     .small()
                     .strong()
-                    .color(palette.steel),
+                    .color(palette.companion),
             );
         });
 }
@@ -9324,12 +9324,12 @@ fn endpoint_form_label(ui: &mut egui::Ui, label: &str) {
 fn draw_method_card(ui: &mut egui::Ui, selected: bool, title: &str, caption: &str) -> bool {
     let palette = ui_palette(ui);
     let fill = if selected {
-        palette.copper_soft
+        palette.primary_soft
     } else {
         palette.surface
     };
     let stroke = if selected {
-        palette.copper
+        palette.primary
     } else {
         palette.border
     };
@@ -9351,7 +9351,7 @@ fn draw_method_card(ui: &mut egui::Ui, selected: bool, title: &str, caption: &st
                         egui::Stroke::new(
                             1.5,
                             if selected {
-                                palette.copper
+                                palette.primary
                             } else {
                                 palette.border
                             },
@@ -9359,13 +9359,13 @@ fn draw_method_card(ui: &mut egui::Ui, selected: bool, title: &str, caption: &st
                     );
                     if selected {
                         ui.painter()
-                            .circle_filled(rect.center(), 4.5, palette.copper);
+                            .circle_filled(rect.center(), 4.5, palette.primary);
                     }
                     ui.add_space(8.0);
                     ui.vertical(|ui| {
                         ui.label(egui::RichText::new(title).size(15.0).strong().color(
                             if selected {
-                                palette.copper
+                                palette.primary
                             } else {
                                 palette.text
                             },
@@ -9814,14 +9814,14 @@ fn help_topic_button(ui: &mut egui::Ui, topic: HelpTopic, selected: bool) -> egu
             },
         ))
         .fill(if selected {
-            palette.copper_soft
+            palette.primary_soft
         } else {
             egui::Color32::TRANSPARENT
         })
         .stroke(egui::Stroke::new(
             1.0,
             if selected {
-                palette.copper
+                palette.primary
             } else {
                 egui::Color32::TRANSPARENT
             },
@@ -9834,7 +9834,7 @@ fn help_topic_button(ui: &mut egui::Ui, topic: HelpTopic, selected: bool) -> egu
         3.0,
         help_topic_color(topic, palette),
     );
-    paint_focus_ring(ui, &response, palette.copper);
+    paint_focus_ring(ui, &response, palette.primary);
     response
 }
 
@@ -9865,8 +9865,8 @@ fn draw_help_article(ui: &mut egui::Ui, topic: HelpTopic) {
         ui.separator();
         ui.add_space(8.0);
         help_article_section(ui, "At a glance", entry.what, topic_color);
-        help_article_section(ui, "Why it matters", entry.why, palette.steel);
-        help_article_section(ui, "How to use it", entry.how, palette.copper);
+        help_article_section(ui, "Why it matters", entry.why, palette.companion);
+        help_article_section(ui, "How to use it", entry.how, palette.primary);
         help_article_section(ui, "When to use it", entry.when, palette.muted);
         help_callout(
             ui,
@@ -9888,8 +9888,8 @@ fn draw_help_article(ui: &mut egui::Ui, topic: HelpTopic) {
             ui,
             "Next safe action",
             entry.next_action,
-            palette.copper_soft,
-            palette.copper,
+            palette.primary_soft,
+            palette.primary,
             palette.text,
         );
     });
@@ -12203,8 +12203,8 @@ mod tests {
             assert!(!style.visuals.dark_mode);
             assert_eq!(style.visuals.panel_fill, expected.surface);
             assert_eq!(style.visuals.window_fill, expected.surface);
-            assert_eq!(style.visuals.selection.stroke.color, expected.copper);
-            assert_eq!(style.visuals.hyperlink_color, expected.steel);
+            assert_eq!(style.visuals.selection.stroke.color, expected.primary);
+            assert_eq!(style.visuals.hyperlink_color, expected.companion);
             assert_eq!(style.visuals.error_fg_color, expected.danger);
             assert_eq!(style.visuals.warn_fg_color, expected.warning);
             assert_ne!(
@@ -12218,7 +12218,7 @@ mod tests {
         context.all_styles_mut(|style| {
             assert_eq!(style.visuals.panel_fill, expected.surface);
             assert_eq!(style.visuals.window_fill, expected.surface);
-            assert_eq!(style.visuals.selection.stroke.color, expected.copper);
+            assert_eq!(style.visuals.selection.stroke.color, expected.primary);
         });
     }
 
