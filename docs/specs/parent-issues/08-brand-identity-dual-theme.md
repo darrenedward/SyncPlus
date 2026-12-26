@@ -2,6 +2,8 @@
 
 GitHub: [#117](https://github.com/darrenedward/SyncPlus/issues/117)
 
+> **Outcome note.** #117 shipped as one blue-and-white desktop appearance rather than dual copper/steel themes: chrome tokens live in `crates/syncplus/src/theme.rs` (navy rail `#0F3A6B`, white workspace, blue primary `#1565C0`, steel-blue companion `#1E4E8C`; the token slots kept their `copper`/`steel` names when values were recoloured in place). Runtime-facing icons follow that palette from `packaging/icons/`. The copper-and-steel identity below survives as the public Brand Kit under `docs/brand/` — GitHub/Facebook assets and rules — with both layers sharing the protected-loop arrow motif. See "Desktop appearance vs public kit" in the Brand Kit README for the full scope split.
+
 ## Problem Statement
 
 SyncPlus now has a complete safety workflow, but its public face does not match that product. The live desktop chrome uses neon mint and magenta on near-black. The packaged icon uses a different seafoam-and-gold mark. Light appearance is treated as a bright fallback rather than a designed theme. There is no shared brand kit for GitHub, Facebook, the desktop icon, or the window mark.

@@ -519,7 +519,7 @@ Examples of required messages:
 
 ## Follow-on visual identity
 
-Brand Theme tokens for the single blue-and-white Desktop Appearance live in `crates/syncplus/src/theme.rs`. Core may still persist a named System, Light, or Dark preference; the desktop chrome does not switch skins from it and Settings does not offer an appearance picker. Brand Mark catalog and window icon loading live in `crates/syncplus/src/brand_mark.rs`. Navigation chrome and Overview identity live in `crates/syncplus/src/chrome.rs`. Workspace type roles, Help grouping, and Execution Confirmation presentation live in the desktop GUI. The public Brand Kit lives under `docs/brand/` and must not weaken the v1 safety contract.
+Brand Theme tokens for the single blue-and-white Desktop Appearance live in `crates/syncplus/src/theme.rs`. Core may still persist a named System, Light, or Dark preference; the desktop chrome does not switch skins from it and Settings does not offer an appearance picker. Brand Mark catalog and window icon loading live in `crates/syncplus/src/brand_mark.rs`. Runtime-facing icons — window, tray, and installed desktop entry — render from `packaging/icons/` in this blue-and-white palette, while the public Brand Kit under `docs/brand/` keeps copper and steel for GitHub and Facebook surfaces; both layers reuse the same protected-loop arrow geometry. Navigation chrome and Overview identity live in `crates/syncplus/src/chrome.rs`. Workspace type roles, Help grouping, and Execution Confirmation presentation live in the desktop GUI. The public Brand Kit lives under `docs/brand/` and must not weaken the v1 safety contract.
 
 ## Deferred design work
 
